@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.adap.mapper.VehicleMapper">
+
+    <resultMap id="vehicleMap" type="com.adap.entity.Vehicle">
+        <id column="id" property="id"/>
+        <result column="plate_no" property="plateNo"/>
+        <result column="model" property="model"/>
+        <result column="driver_name" property="driverName"/>
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="pageWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (plate_no LIKE #{keyword} OR model LIKE #{keyword} OR driver_name LIKE #{keyword})
+            </if>
+            <if test="status != null">
+                AND status = #{status}
+            </if>
+        </where>
+    </sql>
+
+    <select id="page" resultMap="vehicleMap">
+        SELECT id, plate_no, model, driver_name, status, remark, create_time
+        FROM vehicle
+        <include refid="pageWhere"/>
+        ORDER BY id ASC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM vehicle
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="listAll" resultMap="vehicleMap">
+        SELECT id, plate_no, model, driver_name, status, remark, create_time
+        FROM vehicle
+        ORDER BY id ASC
+    </select>
+
+    <select id="findById" resultMap="vehicleMap">
+        SELECT id, plate_no, model, driver_name, status, remark, create_time
+        FROM vehicle WHERE id = #{id}
+    </select>
+
+    <select id="countByPlate" resultType="int">
+        SELECT COUNT(*) FROM vehicle
+        WHERE plate_no = #{plateNo}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="com.adap.entity.Vehicle"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO vehicle (plate_no, model, driver_name, status, remark, create_time)
+        VALUES (#{plateNo}, #{model}, #{driverName}, #{status}, #{remark}, CURRENT_TIMESTAMP)
+    </insert>
+
+    <update id="update" parameterType="com.adap.entity.Vehicle">
+        UPDATE vehicle
+        SET plate_no   = #{plateNo},
+            model      = #{model},
+            driver_name = #{driverName},
+            status     = #{status},
+            remark     = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM vehicle WHERE id = #{id}
+    </delete>
+</mapper>

@@ -1,0 +1,50 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: adap-platform
+  # 正式环境使用 MySQL；无 MySQL 时可用 --spring.profiles.active=demo 走内存库演示
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/adap?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  jackson:
+    time-zone: Asia/Shanghai
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.adap.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 30
+
+app:
+  jwt-secret: adap-platform-2026-final-project
+  jwt-expire-hours: 12
+  upload-dir: ./uploads
+  detect:
+    url: http://127.0.0.1:5001/api/detect
+    timeout-ms: 30000
+  camera:
+    height-m: 1.35
+    focal-px: 900
+    ref-width: 1280
+    horizon-ratio: 0.42
+
+logging:
+  level:
+    com.adap: info
+    root: warn

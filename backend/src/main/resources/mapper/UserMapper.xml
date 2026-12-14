@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.adap.mapper.UserMapper">
+
+    <resultMap id="userMap" type="com.adap.entity.User">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="role" property="role"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <select id="findByUsername" resultMap="userMap">
+        SELECT id, username, password, real_name, role, status, create_time
+        FROM sys_user
+        WHERE username = #{username}
+    </select>
+
+    <select id="findById" resultMap="userMap">
+        SELECT id, username, password, real_name, role, status, create_time
+        FROM sys_user
+        WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.adap.entity.User"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (username, password, real_name, role, status, create_time)
+        VALUES (#{username}, #{password}, #{realName}, #{role}, #{status}, CURRENT_TIMESTAMP)
+    </insert>
+
+    <update id="updatePassword">
+        UPDATE sys_user SET password = #{password} WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_user SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <sql id="pageWhere">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE #{keyword} OR real_name LIKE #{keyword})
+            </if>
+        </where>
+    </sql>
+
+    <select id="page" resultMap="userMap">
+        SELECT id, username, real_name, role, status, create_time
+        FROM sys_user
+        <include refid="pageWhere"/>
+        ORDER BY id ASC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM sys_user
+        <include refid="pageWhere"/>
+    </select>
+</mapper>

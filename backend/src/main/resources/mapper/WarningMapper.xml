@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.adap.mapper.WarningMapper">
+
+    <resultMap id="warningMap" type="com.adap.entity.WarningRecord">
+        <id column="id" property="id"/>
+        <result column="task_id" property="taskId"/>
+        <result column="vehicle_id" property="vehicleId"/>
+        <result column="plate_no" property="plateNo"/>
+        <result column="warn_type" property="warnType"/>
+        <result column="level" property="level"/>
+        <result column="title" property="title"/>
+        <result column="detail" property="detail"/>
+        <result column="object_label" property="objectLabel"/>
+        <result column="confidence" property="confidence"/>
+        <result column="distance_m" property="distanceM"/>
+        <result column="handled" property="handled"/>
+        <result column="handle_remark" property="handleRemark"/>
+        <result column="handle_time" property="handleTime"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <resultMap id="statMap" type="com.adap.dto.StatItem">
+        <result column="name" property="name"/>
+        <result column="total" property="value"/>
+    </resultMap>
+
+    <insert id="batchInsert">
+        INSERT INTO warning_record (task_id, vehicle_id, plate_no, warn_type, level, title, detail,
+                                    object_label, confidence, distance_m, handled, create_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.taskId}, #{item.vehicleId}, #{item.plateNo}, #{item.warnType}, #{item.level},
+             #{item.title}, #{item.detail}, #{item.objectLabel}, #{item.confidence}, #{item.distanceM},
+             0, #{item.createTime})
+        </foreach>
+    </insert>
+
+    <sql id="listWhere">
+        <where>
+            <if test="q.level != null and q.level != ''">
+                AND level = #{q.level}
+            </if>
+            <if test="q.warnType != null and q.warnType != ''">
+                AND warn_type = #{q.warnType}
+            </if>
+            <if test="q.handled != null">
+                AND handled = #{q.handled}
+            </if>
+            <if test="q.taskId != null">
+                AND task_id = #{q.taskId}
+            </if>
+            <if test="q.keywordLike != null">
+                AND (title LIKE #{q.keywordLike} OR plate_no LIKE #{q.keywordLike}
+                     OR detail LIKE #{q.keywordLike})
+            </if>
+            <if test="q.startDate != null and q.startDate != ''">
+                AND create_time &gt;= #{q.startDate}
+            </if>
+            <if test="q.endDate != null and q.endDate != ''">
+                AND create_time &lt;= #{q.endDate}
+            </if>
+        </where>
+    </sql>
+
+    <select id="page" resultMap="warningMap">
+        SELECT * FROM warning_record
+        <include refid="listWhere"/>
+        ORDER BY id DESC
+        LIMIT #{q.size} OFFSET #{q.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM warning_record
+        <include refid="listWhere"/>
+    </select>
+
+    <select id="findById" resultMap="warningMap">
+        SELECT * FROM warning_record WHERE id = #{id}
+    </select>
+
+    <select id="listByTask" resultMap="warningMap">
+        SELECT * FROM warning_record WHERE task_id = #{taskId}
+        ORDER BY CASE level WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END, id ASC
+    </select>
+
+    <update id="handle">
+        UPDATE warning_record
+        SET handled = 1,
+            handle_remark = #{remark},
+            handle_time = #{handleTime}
+        WHERE id = #{id}
+    </update>
+
+    <select id="countToday" resultType="long">
+        SELECT COUNT(*) FROM warning_record WHERE create_time &gt;= CURRENT_DATE
+    </select>
+
+    <select id="countUnhandled" resultType="long">
+        SELECT COUNT(*) FROM warning_record WHERE handled = 0
+    </select>
+
+    <select id="levelDistribution" resultMap="statMap">
+        SELECT level AS name, COUNT(*) AS total
+        FROM warning_record
+        <where>
+            <if test="startDate != null and startDate != ''">
+                AND create_time &gt;= #{startDate}
+            </if>
+        </where>
+        GROUP BY level
+        ORDER BY total DESC
+    </select>
+
+    <select id="typeDistribution" resultMap="statMap">
+        SELECT warn_type AS name, COUNT(*) AS total
+        FROM warning_record
+        <where>
+            <if test="startDate != null and startDate != ''">
+                AND create_time &gt;= #{startDate}
+            </if>
+        </where>
+        GROUP BY warn_type
+        ORDER BY total DESC
+    </select>
+
+    <select id="listSince" resultMap="warningMap">
+        SELECT id, level, create_time FROM warning_record
+        <where>
+            <if test="startDate != null and startDate != ''">
+                create_time &gt;= #{startDate}
+            </if>
+        </where>
+        ORDER BY create_time ASC
+    </select>
+</mapper>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.adap.mapper.DetectionTaskMapper">
+
+    <resultMap id="taskMap" type="com.adap.entity.DetectionTask">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="vehicle_id" property="vehicleId"/>
+        <result column="source_name" property="sourceName"/>
+        <result column="image_path" property="imagePath"/>
+        <result column="image_width" property="imageWidth"/>
+        <result column="image_height" property="imageHeight"/>
+        <result column="own_speed" property="ownSpeed"/>
+        <result column="status" property="status"/>
+        <result column="object_count" property="objectCount"/>
+        <result column="risk_level" property="riskLevel"/>
+        <result column="max_score" property="maxScore"/>
+        <result column="cost_ms" property="costMs"/>
+        <result column="error_msg" property="errorMsg"/>
+        <result column="create_time" property="createTime"/>
+        <result column="plate_no" property="plateNo"/>
+        <result column="user_name" property="userName"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.adap.entity.DetectionTask"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO detection_task (user_id, vehicle_id, source_name, image_path,
+                                    image_width, image_height, own_speed, status, object_count,
+                                    risk_level, max_score, cost_ms, error_msg, create_time)
+        VALUES (#{userId}, #{vehicleId}, #{sourceName}, #{imagePath},
+                #{imageWidth}, #{imageHeight}, #{ownSpeed}, #{status}, 0,
+                NULL, 0, 0, NULL, CURRENT_TIMESTAMP)
+    </insert>
+
+    <update id="updateResult" parameterType="com.adap.entity.DetectionTask">
+        UPDATE detection_task
+        SET status       = #{status},
+            image_width  = #{imageWidth},
+            image_height = #{imageHeight},
+            object_count = #{objectCount},
+            risk_level   = #{riskLevel},
+            max_score    = #{maxScore},
+            cost_ms      = #{costMs},
+            error_msg    = #{errorMsg}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE detection_task
+        SET status = #{status},
+            error_msg = #{errorMsg}
+        WHERE id = #{id}
+    </update>
+
+    <select id="findById" resultMap="taskMap">
+        SELECT t.id, t.user_id, t.vehicle_id, t.source_name, t.image_path,
+               t.image_width, t.image_height, t.own_speed, t.status, t.object_count,
+               t.risk_level, t.max_score, t.cost_ms, t.error_msg, t.create_time,
+               v.plate_no AS plate_no, u.real_name AS user_name
+        FROM detection_task t
+        LEFT JOIN vehicle v ON t.vehicle_id = v.id
+        LEFT JOIN sys_user u ON t.user_id = u.id
+        WHERE t.id = #{id}
+    </select>
+
+    <sql id="listWhere">
+        <where>
+            <if test="q.onlyUserId != null">
+                AND t.user_id = #{q.onlyUserId}
+            </if>
+            <if test="q.riskLevel != null and q.riskLevel != ''">
+                AND t.risk_level = #{q.riskLevel}
+            </if>
+            <if test="q.status != null and q.status != ''">
+                AND t.status = #{q.status}
+            </if>
+            <if test="q.vehicleId != null">
+                AND t.vehicle_id = #{q.vehicleId}
+            </if>
+            <if test="q.keywordLike != null">
+                AND (t.source_name LIKE #{q.keywordLike} OR v.plate_no LIKE #{q.keywordLike})
+            </if>
+            <if test="q.startDate != null and q.startDate != ''">
+                AND t.create_time &gt;= #{q.startDate}
+            </if>
+            <if test="q.endDate != null and q.endDate != ''">
+                AND t.create_time &lt;= #{q.endDate}
+            </if>
+        </where>
+    </sql>
+
+    <select id="page" resultMap="taskMap">
+        SELECT t.id, t.user_id, t.vehicle_id, t.source_name, t.image_path,
+               t.image_width, t.image_height, t.own_speed, t.status, t.object_count,
+               t.risk_level, t.max_score, t.cost_ms, t.error_msg, t.create_time,
+               v.plate_no AS plate_no, u.real_name AS user_name
+        FROM detection_task t
+        LEFT JOIN vehicle v ON t.vehicle_id = v.id
+        LEFT JOIN sys_user u ON t.user_id = u.id
+        <include refid="listWhere"/>
+        ORDER BY t.id DESC
+        LIMIT #{q.size} OFFSET #{q.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM detection_task t
+        LEFT JOIN vehicle v ON t.vehicle_id = v.id
+        <include refid="listWhere"/>
+    </select>
+
+    <select id="recent" resultMap="taskMap">
+        SELECT t.id, t.user_id, t.vehicle_id, t.source_name, t.image_path,
+               t.image_width, t.image_height, t.own_speed, t.status, t.object_count,
+               t.risk_level, t.max_score, t.cost_ms, t.error_msg, t.create_time,
+               v.plate_no AS plate_no, u.real_name AS user_name
+        FROM detection_task t
+        LEFT JOIN vehicle v ON t.vehicle_id = v.id
+        LEFT JOIN sys_user u ON t.user_id = u.id
+        <where>
+            <if test="userId != null">
+                AND t.user_id = #{userId}
+            </if>
+        </where>
+        ORDER BY t.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countToday" resultType="long">
+        SELECT COUNT(*) FROM detection_task WHERE create_time &gt;= CURRENT_DATE
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM detection_task
+    </select>
+
+    <select id="avgCost" resultType="java.lang.Double">
+        SELECT AVG(cost_ms) FROM detection_task WHERE cost_ms &gt; 0
+    </select>
+
+    <select id="listSince" resultMap="taskMap">
+        SELECT id, user_id, vehicle_id, source_name, image_path, status, object_count,
+               risk_level, max_score, cost_ms, create_time
+        FROM detection_task
+        <where>
+            <if test="startDate != null and startDate != ''">
+                create_time &gt;= #{startDate}
+            </if>
+        </where>
+        ORDER BY create_time ASC
+    </select>
+</mapper>
