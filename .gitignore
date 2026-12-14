@@ -1,0 +1,30 @@
+# 依赖与构建产物
+node_modules/
+target/
+dist/
+*.jar
+*.class
+
+# Python 虚拟环境与缓存
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 模型权重（体积较大，按 README 说明单独下载）
+detect-service/models/*.pt
+detect-service/models/*.onnx
+
+# 运行期上传的图片
+backend/uploads/
+uploads/
+
+# IDE / 系统文件
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# 日志与本地配置
+*.log
+logs/
