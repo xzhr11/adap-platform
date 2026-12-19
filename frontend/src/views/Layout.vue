@@ -1,0 +1,196 @@
+<template>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">AD</div>
+        <div class="brand-text">
+          <div class="brand-title">辅助驾驶感知平台</div>
+          <div class="brand-sub">电动车 · 目标感知与碰撞预警</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <router-link v-for="item in menus" :key="item.name" :to="{ name: item.name }" class="nav-item"
+                     active-class="active">
+          <span class="nav-icon" v-html="item.icon"></span>
+          <span>{{ item.label }}</span>
+        </router-link>
+      </nav>
+
+      <div class="side-foot">
+        <div class="service">
+          <span class="dot" :class="service.online ? 'dot-on' : 'dot-off'"></span>
+          <div>
+            <div class="service-title">检测服务{{ service.online ? '已连接' : '未连接' }}</div>
+            <div class="service-sub">{{ service.online ? (service.model || 'YOLOv8') + ' · ' + (service.device || 'cpu') : '请启动 detect-service' }}</div>
+          </div>
+        </div>
+        <div class="version">课程设计 · v1.0</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumb">{{ currentTitle }}</div>
+        <div class="user">
+          <span class="user-name">{{ user?.realName || user?.username }}</span>
+          <span class="tag" :class="user?.role === 'ADMIN' ? 'tag-primary' : 'tag-gray'">
+            {{ user?.role === 'ADMIN' ? '管理员' : '操作员' }}
+          </span>
+          <button class="btn btn-ghost btn-sm" @click="logout">退出登录</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <router-view />
+      </main>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, reactive } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { detectionApi } from '../api'
+import { clearToken, getUser } from '../api/request'
+import { toastSuccess } from '../utils/toast'
+
+const route = useRoute()
+const router = useRouter()
+const user = getUser()
+
+const service = reactive({ online: false, model: '', device: '' })
+
+const icon = {
+  dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+  detect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l4-4 3 3 3-4 5 5"/><circle cx="9" cy="9.5" r="1.2"/></svg>',
+  warnings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/></svg>',
+  vehicles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16v-4l2-4h12l2 4v4"/><path d="M4 16h16"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.9-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 5.5a3 3 0 010 5.6"/><path d="M17.5 14.6c2 .6 3.2 2 3.6 4.4"/></svg>'
+}
+
+const menus = computed(() => {
+  const list = [
+    { name: 'dashboard', label: '工作台', icon: icon.dashboard },
+    { name: 'detect', label: '检测中心', icon: icon.detect },
+    { name: 'warnings', label: '预警管理', icon: icon.warnings },
+    { name: 'vehicles', label: '车辆档案', icon: icon.vehicles },
+    { name: 'stats', label: '统计报表', icon: icon.stats }
+  ]
+  if (user?.role === 'ADMIN') {
+    list.push({ name: 'users', label: '用户管理', icon: icon.users })
+  }
+  return list
+})
+
+const currentTitle = computed(() => route.meta.title || '')
+
+async function loadService() {
+  try {
+    const data = await detectionApi.health()
+    service.online = !!data.available
+    service.model = data.model || ''
+    service.device = data.device || ''
+  } catch (e) {
+    service.online = false
+  }
+}
+
+let timer = null
+
+onMounted(() => {
+  loadService()
+  timer = setInterval(loadService, 30000)
+})
+
+onBeforeUnmount(() => timer && clearInterval(timer))
+
+function logout() {
+  clearToken()
+  toastSuccess('已退出登录')
+  router.push({ name: 'login' })
+}
+</script>
+
+<style scoped>
+.layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 216px;
+  flex: 0 0 216px;
+  background: #fff;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.brand-mark {
+  width: 34px; height: 34px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  letter-spacing: 0.5px;
+}
+.brand-title { font-size: 14px; font-weight: 600; }
+.brand-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+
+.nav { padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.nav-item:hover { background: #f4f6f7; color: var(--text); }
+.nav-item.active {
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+.nav-icon { width: 17px; height: 17px; display: inline-flex; }
+.nav-icon :deep(svg) { width: 100%; height: 100%; }
+
+.side-foot { margin-top: auto; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
+.service { display: flex; gap: 8px; align-items: flex-start; }
+.dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 7px; flex: 0 0 7px; }
+.dot-on { background: var(--ok); }
+.dot-off { background: var(--high); }
+.service-title { font-size: 12px; color: var(--text-2); }
+.service-sub { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+.version { margin-top: 10px; font-size: 11px; color: var(--text-3); }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar {
+  height: 54px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.crumb { font-size: 14px; font-weight: 600; }
+.user { display: flex; align-items: center; gap: 10px; }
+.user-name { font-size: 13px; }
+.content { flex: 1; }
+</style>
