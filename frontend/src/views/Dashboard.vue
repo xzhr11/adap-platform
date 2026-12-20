@@ -1,0 +1,282 @@
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h2 class="page-title">工作台</h2>
+        <p class="page-desc">今日检测与预警概况，数据均来自平台数据库实时统计</p>
+      </div>
+      <div class="head-actions">
+        <router-link :to="{ name: 'detect' }" class="btn btn-primary">发起图片检测</router-link>
+      </div>
+    </div>
+
+    <div class="grid grid-4" style="margin-bottom: 16px">
+      <div class="card kpi">
+        <div class="kpi-label">今日检测任务</div>
+        <div class="kpi-value">{{ loading ? '—' : data.todayTasks }}<span class="kpi-unit">次</span></div>
+        <div class="kpi-foot">累计 {{ data.totalTasks }} 次检测</div>
+      </div>
+      <div class="card kpi">
+        <div class="kpi-label">今日预警</div>
+        <div class="kpi-value" :class="{ danger: data.todayWarnings > 0 }">{{ loading ? '—' : data.todayWarnings }}<span class="kpi-unit">条</span></div>
+        <div class="kpi-foot">按风险规则自动生成</div>
+      </div>
+      <div class="card kpi">
+        <div class="kpi-label">待处理预警</div>
+        <div class="kpi-value">{{ loading ? '—' : data.unhandledWarnings }}<span class="kpi-unit">条</span></div>
+        <div class="kpi-foot">
+          <router-link :to="{ name: 'warnings', query: { handled: 0 } }">前往预警管理</router-link>
+        </div>
+      </div>
+      <div class="card kpi">
+        <div class="kpi-label">平均推理耗时</div>
+        <div class="kpi-value">{{ loading ? '—' : data.avgCostMs }}<span class="kpi-unit">ms</span></div>
+        <div class="kpi-foot">YOLOv8n 单张图片</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom: 16px">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">近 7 天预警趋势<span class="card-sub">单位：条</span></div>
+        </div>
+        <div class="card-body">
+          <div v-if="loading" class="loading">数据加载中…</div>
+          <Chart v-else-if="hasTrend" :option="trendOption" :height="238" />
+          <div v-else class="empty">
+            <div class="empty-title">近 7 天没有预警记录</div>
+            <div>完成一次图片检测后，这里会显示每天产生的预警数量</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">目标类别分布<span class="card-sub">全部检测记录</span></div>
+        </div>
+        <div class="card-body">
+          <div v-if="loading" class="loading">数据加载中…</div>
+          <Chart v-else-if="data.labelDist.length" :option="labelOption" :height="238" />
+          <div v-else class="empty">
+            <div class="empty-title">暂无检测目标</div>
+            <div>检测结果中的车辆、行人等目标会在此汇总</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">最近检测任务</div>
+          <router-link :to="{ name: 'detect' }" class="link-sm">查看全部</router-link>
+        </div>
+        <div class="card-body tight">
+          <div v-if="loading" class="loading">数据加载中…</div>
+          <div v-else-if="!data.recentTasks.length" class="empty">
+            <div class="empty-title">还没有检测记录</div>
+            <div>在「检测中心」上传一张车载视角图片即可开始</div>
+          </div>
+          <table v-else class="data">
+            <thead>
+              <tr>
+                <th>图片</th>
+                <th>车辆</th>
+                <th class="num">目标数</th>
+                <th>风险</th>
+                <th class="num">耗时</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="task in data.recentTasks" :key="task.id">
+                <td>
+                  <div class="file-cell">
+                    <img v-if="task.imagePath" :src="'/uploads/' + task.imagePath" alt="" />
+                    <span class="file-name">{{ task.sourceName }}</span>
+                  </div>
+                </td>
+                <td>{{ task.plateNo || '未关联' }}</td>
+                <td class="num">{{ task.objectCount }}</td>
+                <td><LevelTag :level="task.riskLevel" /></td>
+                <td class="num">{{ task.costMs }}ms</td>
+                <td class="right">
+                  <router-link :to="{ name: 'taskDetail', params: { id: task.id } }" class="link-sm">详情</router-link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">待处理预警</div>
+          <router-link :to="{ name: 'warnings', query: { handled: 0 } }" class="link-sm">全部处理</router-link>
+        </div>
+        <div class="card-body tight">
+          <div v-if="loadingWarn" class="loading">数据加载中…</div>
+          <div v-else-if="!warnings.length" class="empty">
+            <div class="empty-title">没有待处理预警</div>
+            <div>所有预警均已完成处置</div>
+          </div>
+          <ul v-else class="warn-list">
+            <li v-for="w in warnings" :key="w.id">
+              <div class="warn-main">
+                <div class="warn-title">
+                  <LevelTag :level="w.level" />
+                  <span>{{ w.title }}</span>
+                </div>
+                <div class="warn-detail">{{ w.detail }}</div>
+              </div>
+              <div class="warn-meta">
+                <span class="muted">{{ w.createTime }}</span>
+                <router-link :to="{ name: 'warnings', query: { handled: 0 } }" class="link-sm">处理</router-link>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import Chart from '../components/Chart.vue'
+import LevelTag from '../components/LevelTag.vue'
+import { statApi, warningApi } from '../api'
+
+const loading = ref(true)
+const loadingWarn = ref(true)
+const warnings = ref([])
+
+const data = reactive({
+  todayTasks: 0,
+  todayWarnings: 0,
+  unhandledWarnings: 0,
+  totalTasks: 0,
+  avgCostMs: 0,
+  trend: [],
+  labelDist: [],
+  levelDist: [],
+  recentTasks: []
+})
+
+const hasTrend = computed(() => data.trend.some((item) => item.value > 0))
+
+const axisText = { color: '#8a949e', fontSize: 11 }
+
+const trendOption = computed(() => ({
+  grid: { left: 36, right: 16, top: 16, bottom: 26 },
+  tooltip: { trigger: 'axis', borderColor: '#e2e5e9', textStyle: { fontSize: 12 } },
+  xAxis: {
+    type: 'category',
+    data: data.trend.map((i) => i.name),
+    axisLine: { lineStyle: { color: '#e2e5e9' } },
+    axisTick: { show: false },
+    axisLabel: axisText
+  },
+  yAxis: {
+    type: 'value',
+    minInterval: 1,
+    splitLine: { lineStyle: { color: '#f0f2f4' } },
+    axisLabel: axisText
+  },
+  series: [{
+    type: 'bar',
+    data: data.trend.map((i) => i.value),
+    barWidth: 18,
+    itemStyle: { color: '#2f8079', borderRadius: [2, 2, 0, 0] }
+  }]
+}))
+
+const labelOption = computed(() => ({
+  grid: { left: 60, right: 28, top: 10, bottom: 10 },
+  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, textStyle: { fontSize: 12 } },
+  xAxis: {
+    type: 'value',
+    minInterval: 1,
+    splitLine: { lineStyle: { color: '#f0f2f4' } },
+    axisLabel: axisText
+  },
+  yAxis: {
+    type: 'category',
+    inverse: true,
+    data: data.labelDist.map((i) => i.name),
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: '#5b6672', fontSize: 12 }
+  },
+  series: [{
+    type: 'bar',
+    data: data.labelDist.map((i) => i.value),
+    barWidth: 14,
+    itemStyle: { color: '#6f9d99', borderRadius: [0, 2, 2, 0] },
+    label: { show: true, position: 'right', color: '#5b6672', fontSize: 11 }
+  }]
+}))
+
+async function load() {
+  loading.value = true
+  try {
+    const res = await statApi.dashboard()
+    Object.assign(data, res)
+  } finally {
+    loading.value = false
+  }
+}
+
+async function loadWarnings() {
+  loadingWarn.value = true
+  try {
+    const res = await warningApi.page({ page: 1, size: 4, handled: 0 })
+    warnings.value = res.list
+  } finally {
+    loadingWarn.value = false
+  }
+}
+
+onMounted(() => {
+  load()
+  loadWarnings()
+})
+</script>
+
+<style scoped>
+.head-actions { display: flex; gap: 10px; }
+.kpi-value.danger { color: var(--high); }
+.link-sm { font-size: 12.5px; }
+.right { text-align: right; }
+.file-cell { display: flex; align-items: center; gap: 8px; max-width: 220px; }
+.file-cell img { width: 36px; height: 26px; object-fit: cover; border-radius: 3px; border: 1px solid var(--border); }
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.warn-list { list-style: none; margin: 0; padding: 0; }
+.warn-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f0f2f4;
+}
+.warn-list li:last-child { border-bottom: none; }
+.warn-main { min-width: 0; }
+.warn-title { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.warn-title span { font-weight: 500; }
+.warn-detail {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 400px;
+}
+.warn-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; }
+</style>
