@@ -421,6 +421,7 @@ npm run dev        # http://localhost:5173
 | 端口被占用 | `lsof -ti:8080 \| xargs kill`，改 `server.port` 亦可 |
 | 上传视频报 `ERR_CONNECTION_RESET` | 超出 multipart 限制。`application.yml` 已放宽到 `max-file-size: 200MB`、`max-request-size: 210MB`，并把 `server.tomcat.max-swallow-size` 设为 `-1`（不吞掉超限请求体，前端才能收到明确的错误响应而不是连接被重置） |
 | 视频上传成功但提示“无法解码” | 浏览器能播不代表 OpenCV 能解。`cv2.VideoCapture` 依赖 FFmpeg，建议用 H.264 编码的 mp4；部分手机拍摄的 H.265 或 MOV 变体需要先转码 |
+| 图片/缩略图 404、显示裂图 | `app.upload-dir` 是相对路径，随启动目录变化：在 `backend` 目录启动时读写 `backend/uploads`，在项目根启动时读写 `./uploads`。源码包已把演示图片放在 `backend/uploads`，按第 5.3 节在 `backend` 目录启动即可 |
 | 设备管理显示“共 0 台” | 早期版本 `JacksonConfig` 只注册了 `LocalDateTime`，`LocalDate` 字段序列化失败导致接口 500。当前代码已同时注册 `LocalDate`，若自行改动过该配置需重新补齐 |
 
 ---
