@@ -36,6 +36,7 @@
 登录 → 车辆档案维护 → 提交检测（上传车载视角图片 + 关联车辆 + 本车速度）
      → YOLOv8 识别目标（车辆 / 行人 / 非机动车 / 信号灯）
      → 单目几何测距 → 类别阈值 + TTC 双通道分级 → 生成预警（去重、限流）
+     → 预警同时通过 WebSocket 实时推送到页面（顶部提示 + 监控页预警流）
      → 预警管理（筛选、查看依据、填写处置说明，形成闭环）
      → 工作台 / 统计报表（按天趋势、类别分布、风险等级分布、处置率）
 ```
@@ -48,6 +49,7 @@
 4. **业务闭环与可追溯**。每次检测都留存原图、目标明细（置信度、估算距离、风险分、检测框坐标）和耗时；预警可以标记处置并写下处置说明；报表按天汇总任务数、预警数、处置率与类别分布，全部来自数据库真实聚合，没有写死的假图表。
 5. **权限与边界状态**。JWT 无状态鉴权 + 拦截器统一校验；管理员可管理用户与车辆档案，操作员只能看到自己提交的检测任务与预警；前端补齐了 Loading、空状态、表单校验、失败提示和分页，接口异常时页面不会白屏。
 6. **可复现的工程细节**。提供 MySQL 建表与初始化脚本；另外提供 `demo` profile（H2 内存库，MySQL 兼容模式），没有安装 MySQL 的机器也能一条命令把系统跑起来，方便验收。
+7. **实时预警通道**。检测一完成，预警立刻经 WebSocket 推到所有在线页面：顶部弹出风险提示，实时监控页的预警流同步追加新条目。握手阶段用登录令牌鉴权，管理员接收全部预警、操作员只接收自己任务的预警；客户端 25 秒心跳探测假连接，断线后按 3 秒起步退避重连。这条链路把“检测 → 预警 → 处置”从人工刷新页面变成事件驱动。
 
 ---
 
@@ -63,6 +65,7 @@
 │  / 用户管理                │
 └─────────────┬──────────────┘
               │ axios（Bearer Token），Vite 代理 /api、/uploads
+              │ WebSocket /ws/alerts（握手带令牌，服务端主动推送预警）
 ┌─────────────▼──────────────┐        HTTP 多部分表单
 │ Spring Boot 后端（:8080）   │  ──────────────────────┐
 │ Controller → Service       │                        │
@@ -84,6 +87,7 @@
 | 后端 | h2 | 随 Boot 管理 | demo profile 演示库 |
 | 后端 | jjwt | 0.11.5 | 签发 / 校验 JWT |
 | 后端 | spring-security-crypto | 随 Boot 管理 | 仅用 BCrypt 做密码哈希 |
+| 后端 | spring-boot-starter-websocket | 随 Boot 管理 | 实时预警推送（原生 WebSocket，未引入 STOMP） |
 | 前端 | vue / vue-router | 3.4 / 4.4 | 页面与路由 |
 | 前端 | axios | 1.7 | 接口请求与拦截器 |
 | 前端 | echarts | 5.5 | 趋势、分布图表 |
@@ -104,6 +108,7 @@
 │       │   ├── common/                    # Result / PageResult / 业务异常 / JWT / 当前用户
 │       │   ├── config/                    # 配置类、拦截器注册、数据初始化
 │       │   ├── interceptor/               # 登录拦截器
+│       │   ├── ws/                        # 实时预警 WebSocket 端点
 │       │   ├── entity/                    # User / Vehicle / DetectionTask / DetectionObject / WarningRecord
 │       │   ├── dto/                       # 请求与视图对象
 │       │   ├── mapper/                    # MyBatis 接口
@@ -121,8 +126,9 @@
 │       ├── api/                          # axios 实例与接口封装
 │       ├── router/                       # 路由与登录守卫
 │       ├── components/                   # 图表、等级标签、分页
+│       ├── utils/realtime.js             # 实时预警通道（重连、心跳、消息分发）
 │       ├── styles/global.css             # 设计变量与全局样式
-│       └── views/                        # 9 个业务页面
+│       └── views/                        # 10 个业务页面（含实时监控）
 ├── detect-service/                       # Python 检测服务
 │   ├── app.py                            # /health、/api/detect
 │   ├── requirements.txt
@@ -230,6 +236,7 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 | --- | --- | --- |
 | 登录 | `/login` | 左侧介绍 + 右侧表单，展示测试账号 |
 | 工作台 | `/dashboard` | 今日任务/预警/待处理/平均耗时 + 7 天趋势 + 类别分布 + 最近任务 + 待处理预警 |
+| 实时监控 | `/monitor` | 实时预警流、等级分布、最近任务；连接状态与全屏；管理员/操作员看到不同范围 |
 | 检测中心 | `/detect` | 拖拽上传、关联车辆、本车速度、检测结果叠框、目标明细表、检测记录分页 |
 | 检测详情 | `/tasks/:id` | 任务信息、检测画面叠框、关联预警、目标明细 |
 | 预警管理 | `/warnings` | 按等级/状态/类型/关键词/日期筛选，处置弹窗 |
@@ -238,6 +245,29 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 | 用户管理 | `/users` | 仅管理员可见，新增、重置密码、启停用 |
 
 状态管理没有引入 Pinia：登录态只有“token + 用户信息”，放在 `localStorage` 并由 `router` 前置守卫读取即可；页面内数据用 `ref/reactive` 局部管理，配合 `api/index.js` 的接口封装，避免为一个课程项目引入过重的状态层。`api/request.js` 统一注入 Token、统一解包 `Result`、401 时清理登录态并跳回登录页。
+
+### 4.8 实时预警通道
+
+后端用原生 WebSocket（不引 STOMP，避免为一个通道额外引入消息中间件式的心智负担）：
+
+```java
+// 握手：/ws/alerts?token=xxx，令牌无效直接拒绝连接
+Map<String, Object> payload = JwtUtil.parse(tokenOf(session), properties.getJwtSecret());
+if (payload == null || isExpired(payload)) {
+    close(session, CloseStatus.NOT_ACCEPTABLE.withReason("登录状态已失效"));
+    return;
+}
+
+// 推送：管理员全收，操作员只收自己任务产生的预警
+clients.values().forEach(client -> {
+    boolean admin = "ADMIN".equals(client.role);
+    if (admin || (ownerUserId != null && ownerUserId.equals(client.userId))) {
+        sendText(client.session, json);
+    }
+});
+```
+
+检测服务返回后，`DetectionServiceImpl` 在写库成功后取最紧急的 3 条预警调用 `alertHandler.push()`，因此页面看到的内容与数据库一致，不存在“推送一套、落库另一套”的问题。前端 `utils/realtime.js` 负责建连、心跳与退避重连，`Layout.vue` 统一订阅消息：非监控页只在顶部弹提示，监控页同时把预警插到流的最前面；未读数显示在侧边栏“实时监控”菜单上。
 
 ---
 
@@ -388,7 +418,19 @@ npm run dev        # http://localhost:5173
 
 7/30/90 天切换；任务数与预警数双轴趋势、目标类别分布、风险等级分布（环形图）、预警类型分布，以及处置率。所有数字来自数据库聚合，空区间会显示为 0 而不是编造数据。
 
-### 6.10 用户管理
+### 6.10 实时监控
+
+![实时监控](docs/screenshots/11-实时监控.png)
+
+页面保持连接时，任何一次检测产生的预警都会实时进入左侧预警流（带“历史”标记的是进入页面前已产生的记录），右侧是等级分布与最近任务。顶部显示通道状态，可在汇报时直接全屏展示。
+
+### 6.11 实时预警提示
+
+![实时预警提示](docs/screenshots/12-实时预警提示.png)
+
+在上传检测的同时截图：顶部连续弹出两条推送（高风险跟车距离不足、中风险多目标聚集），预警流新增 2 条并显示“新增 2”计数，不需要手动刷新页面。
+
+### 6.12 用户管理
 
 ![用户管理](docs/screenshots/10-用户管理.png)
 
@@ -415,6 +457,7 @@ npm run dev        # http://localhost:5173
 | GET/POST | `/api/users` | 用户列表与新增（管理员） |
 | PUT | `/api/users/{id}/status`、`/api/users/{id}/password` | 启停用、重置密码 |
 | GET | `/api/health` | 后端健康检查 |
+| WS | `/ws/alerts?token=登录令牌` | 实时预警推送（握手鉴权，服务端主动下发） |
 
 ## 附录 B：风险参数与局限性
 
@@ -434,4 +477,5 @@ npm run dev        # http://localhost:5173
 6. 前端工程与登录、布局
 7. 前端业务页面（工作台、检测、预警、车辆、报表、用户）
 8. 演示数据脚本与联调修复
-9. 文档与运行截图
+9. 实时预警通道（WebSocket 后端 + 监控页 + 顶部提示）
+10. 文档与运行截图
