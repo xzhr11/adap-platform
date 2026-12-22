@@ -11,7 +11,6 @@
 
       <div class="form-head">
         <h2 class="form-title">账号登录</h2>
-        <p class="form-sub">请使用系统分配的操作账号登录</p>
       </div>
 
       <form @submit.prevent="submit">
@@ -137,9 +136,8 @@ async function submit() {
 .brand-title { font-size: 14.5px; font-weight: 600; color: var(--text-1); }
 .brand-sub { margin-top: 3px; font-size: 12px; color: var(--text-3); }
 
-.form-head { margin: 22px 0 20px; }
+.form-head { margin: 22px 0 18px; }
 .form-title { font-size: 18px; }
-.form-sub { margin-top: 6px; font-size: 12.5px; color: var(--text-2); }
 
 .login-error {
   margin-bottom: 14px;
