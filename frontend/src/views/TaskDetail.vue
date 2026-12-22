@@ -1,10 +1,7 @@
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
-        <h2 class="page-title">检测详情<span v-if="task" class="muted" style="font-size: 13px; font-weight: 400"> #{{ task.id }}</span></h2>
-        <p class="page-desc">记录本次检测的目标明细、风险判定依据与关联预警</p>
-      </div>
+      <h2 class="page-title">任务<span class="muted" style="font-size: 15px; font-weight: 500"> #{{ task ? task.id : '—' }}</span></h2>
       <div class="head-actions">
         <router-link :to="{ name: 'detect' }" class="btn">返回检测中心</router-link>
       </div>

@@ -1,10 +1,6 @@
 <template>
   <div class="page monitor-page">
     <div class="page-head">
-      <div>
-        <h2 class="page-title">实时监控</h2>
-        <p class="page-desc">每次检测完成后，预警通过 WebSocket 实时推送到本页与页面顶部提示，断线自动重连</p>
-      </div>
       <div class="head-tools">
         <span class="conn" :class="'conn-' + realtimeState.status">
           <i class="conn-dot"></i>实时通道{{ statusText }}

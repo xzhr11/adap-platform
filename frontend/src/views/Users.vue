@@ -1,10 +1,6 @@
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
-        <h2 class="page-title">用户管理</h2>
-        <p class="page-desc">管理员可新增操作账号、启用停用账号并重置密码</p>
-      </div>
       <button class="btn btn-primary" @click="openCreate">新增用户</button>
     </div>
 

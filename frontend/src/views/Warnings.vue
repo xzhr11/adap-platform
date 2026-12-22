@@ -1,13 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h2 class="page-title">预警管理</h2>
-        <p class="page-desc">{{ isAdmin
-          ? '按风险等级与处置状态筛选预警，记录处置结果形成闭环'
-          : '仅显示本人检测任务产生的预警，处置结果同步记录' }}</p>
-      </div>
-    </div>
 
     <div class="card">
       <div class="toolbar">
@@ -114,16 +106,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { getUser } from '../api/request'
+import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import LevelTag from '../components/LevelTag.vue'
 import Pagination from '../components/Pagination.vue'
 import { warningApi } from '../api'
 import { toast, toastSuccess } from '../utils/toast'
-
-const user = getUser()
-const isAdmin = computed(() => user?.role === 'ADMIN')
 
 const route = useRoute()
 

@@ -1,15 +1,5 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div>
-        <h2 class="page-title">检测中心</h2>
-        <p class="page-desc">
-          {{ mode === 'image'
-            ? '上传车载视角图片，系统调用 YOLOv8 识别前方目标并自动判定碰撞风险'
-            : '上传一段车载视频，按固定间隔抽帧逐帧判定，输出整段过程的风险时间轴' }}
-        </p>
-      </div>
-    </div>
 
     <div class="mode-tabs">
       <button class="mode-tab" :class="{ active: mode === 'image' }" @click="switchMode('image')">图片检测</button>

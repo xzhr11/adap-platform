@@ -1,10 +1,6 @@
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
-        <h2 class="page-title">车辆档案</h2>
-        <p class="page-desc">维护参与检测的电动车信息，检测任务可关联到具体车辆</p>
-      </div>
       <button class="btn btn-primary" @click="openCreate">新增车辆</button>
     </div>
 

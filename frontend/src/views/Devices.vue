@@ -1,12 +1,6 @@
 <template>
   <div class="page">
     <div class="page-head">
-      <div>
-        <h2 class="page-title">设备管理</h2>
-        <p class="page-desc">{{ isAdmin
-          ? '登记车载摄像头、终端与雷达，并绑定到具体车辆，便于说明每条检测数据由哪台设备采集'
-          : '仅显示登记在你名下的设备，可自行维护名称、状态与备注' }}</p>
-      </div>
       <button class="btn btn-primary" @click="openCreate">新增设备</button>
     </div>
 

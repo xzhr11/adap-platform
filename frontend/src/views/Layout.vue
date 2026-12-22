@@ -212,7 +212,7 @@ function logout() {
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {
-  height: 54px;
+  height: 60px;
   background: #fff;
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -223,7 +223,7 @@ function logout() {
   top: 0;
   z-index: 20;
 }
-.crumb { font-size: 14px; font-weight: 600; }
+.crumb { font-size: 19px; font-weight: 600; letter-spacing: 0.3px; color: var(--text); }
 .user { display: flex; align-items: center; gap: 10px; }
 .user-name { font-size: 13px; }
 .content { flex: 1; }

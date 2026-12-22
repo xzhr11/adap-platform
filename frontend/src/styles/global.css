@@ -50,11 +50,13 @@ p { margin: 0; }
 }
 .page-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 16px;
 }
+/* 页面标题已放到顶栏，内容区只剩操作按钮时统一右对齐 */
+.page-head > :only-child { margin-left: auto; }
 .page-title {
   font-size: 18px;
   letter-spacing: 0.2px;
