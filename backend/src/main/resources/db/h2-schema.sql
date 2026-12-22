@@ -1,5 +1,7 @@
 -- H2（MySQL 兼容模式）建表脚本，仅用于演示 profile
 DROP TABLE IF EXISTS warning_record;
+DROP TABLE IF EXISTS detection_frame;
+DROP TABLE IF EXISTS device;
 DROP TABLE IF EXISTS detection_object;
 DROP TABLE IF EXISTS detection_task;
 DROP TABLE IF EXISTS vehicle;
@@ -44,6 +46,10 @@ CREATE TABLE detection_task (
     max_score    DECIMAL(5,2) DEFAULT 0,
     cost_ms      INT          DEFAULT 0,
     error_msg    VARCHAR(500),
+    media_type   VARCHAR(10)  NOT NULL DEFAULT 'IMAGE',
+    frame_count  INT          NOT NULL DEFAULT 1,
+    duration_ms  INT          DEFAULT 0,
+    worst_time_ms INT         DEFAULT 0,
     create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
 );
@@ -86,3 +92,29 @@ CREATE TABLE warning_record (
 );
 CREATE INDEX idx_warn_task ON warning_record (task_id);
 CREATE INDEX idx_warn_level ON warning_record (level);
+
+CREATE TABLE detection_frame (
+    id           BIGINT      NOT NULL AUTO_INCREMENT,
+    task_id      BIGINT      NOT NULL,
+    frame_index  INT         NOT NULL,
+    time_ms      INT         NOT NULL,
+    object_count INT         NOT NULL DEFAULT 0,
+    risk_level   VARCHAR(10),
+    max_score    DECIMAL(5,2) DEFAULT 0,
+    PRIMARY KEY (id)
+);
+CREATE INDEX idx_frame_task ON detection_frame (task_id);
+
+CREATE TABLE device (
+    id           BIGINT      NOT NULL AUTO_INCREMENT,
+    device_no    VARCHAR(50) NOT NULL,
+    name         VARCHAR(50) NOT NULL,
+    type         VARCHAR(20) NOT NULL DEFAULT 'CAMERA',
+    vehicle_id   BIGINT,
+    status       TINYINT     NOT NULL DEFAULT 1,
+    install_date DATE,
+    remark       VARCHAR(200),
+    create_time  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+);
+CREATE UNIQUE INDEX uk_device_no ON device (device_no);

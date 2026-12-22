@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.adap.mapper.DetectionFrameMapper">
+
+    <resultMap id="frameMap" type="com.adap.entity.DetectionFrame">
+        <id column="id" property="id"/>
+        <result column="task_id" property="taskId"/>
+        <result column="frame_index" property="frameIndex"/>
+        <result column="time_ms" property="timeMs"/>
+        <result column="object_count" property="objectCount"/>
+        <result column="risk_level" property="riskLevel"/>
+        <result column="max_score" property="maxScore"/>
+    </resultMap>
+
+    <insert id="batchInsert">
+        INSERT INTO detection_frame (task_id, frame_index, time_ms, object_count, risk_level, max_score)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.taskId}, #{item.frameIndex}, #{item.timeMs}, #{item.objectCount},
+             #{item.riskLevel}, #{item.maxScore})
+        </foreach>
+    </insert>
+
+    <select id="listByTask" resultMap="frameMap">
+        SELECT id, task_id, frame_index, time_ms, object_count, risk_level, max_score
+        FROM detection_frame
+        WHERE task_id = #{taskId}
+        ORDER BY frame_index ASC
+    </select>
+</mapper>

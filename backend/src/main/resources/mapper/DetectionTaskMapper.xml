@@ -18,6 +18,10 @@
         <result column="max_score" property="maxScore"/>
         <result column="cost_ms" property="costMs"/>
         <result column="error_msg" property="errorMsg"/>
+        <result column="media_type" property="mediaType"/>
+        <result column="frame_count" property="frameCount"/>
+        <result column="duration_ms" property="durationMs"/>
+        <result column="worst_time_ms" property="worstTimeMs"/>
         <result column="create_time" property="createTime"/>
         <result column="plate_no" property="plateNo"/>
         <result column="user_name" property="userName"/>
@@ -27,10 +31,12 @@
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO detection_task (user_id, vehicle_id, source_name, image_path,
                                     image_width, image_height, own_speed, status, object_count,
-                                    risk_level, max_score, cost_ms, error_msg, create_time)
+                                    risk_level, max_score, cost_ms, error_msg,
+                                    media_type, frame_count, duration_ms, worst_time_ms, create_time)
         VALUES (#{userId}, #{vehicleId}, #{sourceName}, #{imagePath},
                 #{imageWidth}, #{imageHeight}, #{ownSpeed}, #{status}, 0,
-                NULL, 0, 0, NULL, CURRENT_TIMESTAMP)
+                NULL, 0, 0, NULL,
+                #{mediaType}, #{frameCount}, #{durationMs}, #{worstTimeMs}, CURRENT_TIMESTAMP)
     </insert>
 
     <update id="updateResult" parameterType="com.adap.entity.DetectionTask">
@@ -42,7 +48,12 @@
             risk_level   = #{riskLevel},
             max_score    = #{maxScore},
             cost_ms      = #{costMs},
-            error_msg    = #{errorMsg}
+            error_msg    = #{errorMsg},
+            image_path   = #{imagePath},
+            media_type   = #{mediaType},
+            frame_count  = #{frameCount},
+            duration_ms  = #{durationMs},
+            worst_time_ms = #{worstTimeMs}
         WHERE id = #{id}
     </update>
 
@@ -56,7 +67,8 @@
     <select id="findById" resultMap="taskMap">
         SELECT t.id, t.user_id, t.vehicle_id, t.source_name, t.image_path,
                t.image_width, t.image_height, t.own_speed, t.status, t.object_count,
-               t.risk_level, t.max_score, t.cost_ms, t.error_msg, t.create_time,
+               t.risk_level, t.max_score, t.cost_ms, t.error_msg,
+               t.media_type, t.frame_count, t.duration_ms, t.worst_time_ms, t.create_time,
                v.plate_no AS plate_no, u.real_name AS user_name
         FROM detection_task t
         LEFT JOIN vehicle v ON t.vehicle_id = v.id
@@ -93,7 +105,8 @@
     <select id="page" resultMap="taskMap">
         SELECT t.id, t.user_id, t.vehicle_id, t.source_name, t.image_path,
                t.image_width, t.image_height, t.own_speed, t.status, t.object_count,
-               t.risk_level, t.max_score, t.cost_ms, t.error_msg, t.create_time,
+               t.risk_level, t.max_score, t.cost_ms, t.error_msg,
+               t.media_type, t.frame_count, t.duration_ms, t.worst_time_ms, t.create_time,
                v.plate_no AS plate_no, u.real_name AS user_name
         FROM detection_task t
         LEFT JOIN vehicle v ON t.vehicle_id = v.id
@@ -113,7 +126,8 @@
     <select id="recent" resultMap="taskMap">
         SELECT t.id, t.user_id, t.vehicle_id, t.source_name, t.image_path,
                t.image_width, t.image_height, t.own_speed, t.status, t.object_count,
-               t.risk_level, t.max_score, t.cost_ms, t.error_msg, t.create_time,
+               t.risk_level, t.max_score, t.cost_ms, t.error_msg,
+               t.media_type, t.frame_count, t.duration_ms, t.worst_time_ms, t.create_time,
                v.plate_no AS plate_no, u.real_name AS user_name
         FROM detection_task t
         LEFT JOIN vehicle v ON t.vehicle_id = v.id

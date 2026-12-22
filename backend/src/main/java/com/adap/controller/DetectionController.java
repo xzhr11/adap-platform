@@ -37,6 +37,15 @@ public class DetectionController {
         return Result.ok(detectionService.detect(file, vehicleId, ownSpeed));
     }
 
+    @PostMapping("/video")
+    public Result<TaskDetailVO> video(@RequestParam("file") MultipartFile file,
+                                      @RequestParam(required = false) Long vehicleId,
+                                      @RequestParam(required = false) Double ownSpeed,
+                                      @RequestParam(required = false) Integer frames,
+                                      @RequestParam(required = false) Double interval) {
+        return Result.ok(detectionService.detectVideo(file, vehicleId, ownSpeed, frames, interval));
+    }
+
     @GetMapping("/tasks")
     public Result<PageResult<DetectionTask>> tasks(TaskQuery query) {
         return Result.ok(detectionService.page(query, UserContext.require()));
