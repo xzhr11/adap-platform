@@ -47,7 +47,6 @@
         </div>
       </div>
 
-      <div class="login-foot">登录后按角色显示可用功能</div>
     </div>
   </div>
 </template>
@@ -165,10 +164,4 @@ async function submit() {
 }
 .demo-row .mono { font-size: 12.5px; color: var(--text-1); }
 .demo-role { font-size: 11.5px; color: var(--text-3); }
-.login-foot {
-  margin-top: 18px;
-  text-align: center;
-  font-size: 11.5px;
-  color: var(--text-3);
-}
 </style>
