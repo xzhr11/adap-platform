@@ -3,7 +3,9 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">设备管理</h2>
-        <p class="page-desc">登记车载摄像头、终端与雷达，并绑定到具体车辆，便于说明每条检测数据由哪台设备采集</p>
+        <p class="page-desc">{{ isAdmin
+          ? '登记车载摄像头、终端与雷达，并绑定到具体车辆，便于说明每条检测数据由哪台设备采集'
+          : '仅显示登记在你名下的设备，可自行维护名称、状态与备注' }}</p>
       </div>
       <button class="btn btn-primary" @click="openCreate">新增设备</button>
     </div>
@@ -40,6 +42,7 @@
               <th>名称</th>
               <th>类型</th>
               <th>绑定车辆</th>
+              <th v-if="isAdmin">归属人</th>
               <th>状态</th>
               <th>安装日期</th>
               <th>备注</th>
@@ -52,6 +55,7 @@
               <td>{{ d.name }}</td>
               <td>{{ typeText(d.type) }}</td>
               <td>{{ d.plateNo || '未绑定' }}</td>
+              <td v-if="isAdmin" class="muted">{{ d.ownerName || '未指定' }}</td>
               <td>
                 <span class="tag" :class="d.status === 1 ? 'tag-ok' : 'tag-gray'">
                   {{ d.status === 1 ? '在线' : '停用' }}
@@ -61,7 +65,7 @@
               <td class="muted">{{ d.remark || '-' }}</td>
               <td class="right">
                 <button class="btn btn-sm" style="margin-right: 6px" @click="openEdit(d)">编辑</button>
-                <button class="btn btn-sm btn-danger" @click="askDelete(d)">删除</button>
+                <button v-if="canDelete(d)" class="btn btn-sm btn-danger" @click="askDelete(d)">删除</button>
               </td>
             </tr>
           </tbody>
@@ -120,6 +124,13 @@
               <input v-model="form.installDate" class="input" type="date" />
             </div>
           </div>
+          <div v-if="isAdmin" class="field">
+            <label class="field-label">归属人</label>
+            <select v-model="form.ownerId" class="select">
+              <option :value="null">默认登记为本人</option>
+              <option v-for="u in owners" :key="u.id" :value="u.id">{{ u.realName || u.username }}</option>
+            </select>
+          </div>
           <div class="field" style="margin-bottom: 0">
             <label class="field-label">备注</label>
             <textarea v-model.trim="form.remark" class="textarea" maxlength="200"
@@ -149,10 +160,20 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import Pagination from '../components/Pagination.vue'
-import { deviceApi, vehicleApi } from '../api'
+import { deviceApi, userApi, vehicleApi } from '../api'
+import { getUser } from '../api/request'
 import { toastSuccess } from '../utils/toast'
+
+const user = getUser()
+const isAdmin = computed(() => user?.role === 'ADMIN')
+const owners = ref([])
+
+// 管理员可删除任意设备，操作员只能删除自己名下的设备
+function canDelete(d) {
+  return isAdmin.value || d.userId === user?.id
+}
 
 const query = reactive({ page: 1, size: 10, keyword: '', type: '', status: '' })
 const list = ref([])
@@ -167,7 +188,7 @@ const errors = reactive({ deviceNo: '', name: '' })
 
 const form = reactive({
   id: null, deviceNo: '', name: '', type: 'CAMERA',
-  vehicleId: null, status: 1, installDate: '', remark: ''
+  vehicleId: null, status: 1, installDate: '', remark: '', ownerId: null
 })
 
 function typeText(type) {
@@ -192,7 +213,8 @@ async function load(page = query.page) {
 function openCreate() {
   Object.assign(form, {
     id: null, deviceNo: '', name: '', type: 'CAMERA',
-    vehicleId: null, status: 1, installDate: '', remark: ''
+    vehicleId: null, status: 1, installDate: '', remark: '',
+    ownerId: isAdmin.value ? null : user?.id
   })
   errors.deviceNo = ''
   errors.name = ''
@@ -202,7 +224,8 @@ function openCreate() {
 function openEdit(d) {
   Object.assign(form, {
     id: d.id, deviceNo: d.deviceNo, name: d.name, type: d.type,
-    vehicleId: d.vehicleId, status: d.status, installDate: d.installDate || '', remark: d.remark || ''
+    vehicleId: d.vehicleId, status: d.status, installDate: d.installDate || '',
+    remark: d.remark || '', ownerId: d.userId || null
   })
   errors.deviceNo = ''
   errors.name = ''
@@ -264,6 +287,14 @@ onMounted(async () => {
     vehicles.value = await vehicleApi.all()
   } catch (e) {
     vehicles.value = []
+  }
+  if (isAdmin.value) {
+    try {
+      const res = await userApi.page({ page: 1, size: 50 })
+      owners.value = res.list
+    } catch (e) {
+      owners.value = []
+    }
   }
 })
 </script>

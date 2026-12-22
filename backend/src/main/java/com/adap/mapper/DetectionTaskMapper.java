@@ -25,12 +25,13 @@ public interface DetectionTaskMapper {
 
     List<DetectionTask> recent(@Param("limit") int limit, @Param("userId") Long userId);
 
-    long countToday();
+    long countToday(@Param("userId") Long userId);
 
-    long countAll();
+    long countAll(@Param("userId") Long userId);
 
-    Double avgCost();
+    Double avgCost(@Param("userId") Long userId);
 
     /** 查询指定时间之后的轻量任务记录，供统计按天分组使用 */
-    List<DetectionTask> listSince(@Param("startDate") String startDate);
+    List<DetectionTask> listSince(@Param("startDate") String startDate,
+                                  @Param("userId") Long userId);
 }

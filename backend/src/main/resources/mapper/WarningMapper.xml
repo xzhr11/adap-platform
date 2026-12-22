@@ -51,6 +51,9 @@
             <if test="q.taskId != null">
                 AND task_id = #{q.taskId}
             </if>
+            <if test="q.onlyUserId != null">
+                AND task_id IN (SELECT id FROM detection_task WHERE user_id = #{q.onlyUserId})
+            </if>
             <if test="q.keywordLike != null">
                 AND (title LIKE #{q.keywordLike} OR plate_no LIKE #{q.keywordLike}
                      OR detail LIKE #{q.keywordLike})
@@ -94,11 +97,23 @@
     </update>
 
     <select id="countToday" resultType="long">
-        SELECT COUNT(*) FROM warning_record WHERE create_time &gt;= CURRENT_DATE
+        SELECT COUNT(*) FROM warning_record
+        <where>
+            create_time &gt;= CURRENT_DATE
+            <if test="userId != null">
+                AND task_id IN (SELECT id FROM detection_task WHERE user_id = #{userId})
+            </if>
+        </where>
     </select>
 
     <select id="countUnhandled" resultType="long">
-        SELECT COUNT(*) FROM warning_record WHERE handled = 0
+        SELECT COUNT(*) FROM warning_record
+        <where>
+            handled = 0
+            <if test="userId != null">
+                AND task_id IN (SELECT id FROM detection_task WHERE user_id = #{userId})
+            </if>
+        </where>
     </select>
 
     <select id="levelDistribution" resultMap="statMap">
@@ -107,6 +122,9 @@
         <where>
             <if test="startDate != null and startDate != ''">
                 AND create_time &gt;= #{startDate}
+            </if>
+            <if test="userId != null">
+                AND task_id IN (SELECT id FROM detection_task WHERE user_id = #{userId})
             </if>
         </where>
         GROUP BY level
@@ -120,6 +138,9 @@
             <if test="startDate != null and startDate != ''">
                 AND create_time &gt;= #{startDate}
             </if>
+            <if test="userId != null">
+                AND task_id IN (SELECT id FROM detection_task WHERE user_id = #{userId})
+            </if>
         </where>
         GROUP BY warn_type
         ORDER BY total DESC
@@ -130,6 +151,9 @@
         <where>
             <if test="startDate != null and startDate != ''">
                 create_time &gt;= #{startDate}
+            </if>
+            <if test="userId != null">
+                AND task_id IN (SELECT id FROM detection_task WHERE user_id = #{userId})
             </if>
         </where>
         ORDER BY create_time ASC

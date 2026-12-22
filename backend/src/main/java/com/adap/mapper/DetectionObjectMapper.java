@@ -16,5 +16,6 @@ public interface DetectionObjectMapper {
     List<DetectionObject> listByTask(@Param("taskId") Long taskId);
 
     /** 按类别统计（可按起始时间过滤） */
-    List<StatItem> labelDistribution(@Param("startDate") String startDate);
+    List<StatItem> labelDistribution(@Param("startDate") String startDate,
+                                     @Param("userId") Long userId);
 }

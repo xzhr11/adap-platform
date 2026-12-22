@@ -27,14 +27,17 @@ public interface WarningMapper {
                @Param("remark") String remark,
                @Param("handleTime") LocalDateTime handleTime);
 
-    long countToday();
+    long countToday(@Param("userId") Long userId);
 
-    long countUnhandled();
+    long countUnhandled(@Param("userId") Long userId);
 
-    List<StatItem> levelDistribution(@Param("startDate") String startDate);
+    List<StatItem> levelDistribution(@Param("startDate") String startDate,
+                                     @Param("userId") Long userId);
 
-    List<StatItem> typeDistribution(@Param("startDate") String startDate);
+    List<StatItem> typeDistribution(@Param("startDate") String startDate,
+                                    @Param("userId") Long userId);
 
     /** 供 Service 层按日期分组统计（避免依赖数据库日期函数，兼容 MySQL / H2） */
-    List<WarningRecord> listSince(@Param("startDate") String startDate);
+    List<WarningRecord> listSince(@Param("startDate") String startDate,
+                                  @Param("userId") Long userId);
 }

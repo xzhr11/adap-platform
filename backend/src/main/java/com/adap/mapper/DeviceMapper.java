@@ -13,12 +13,14 @@ public interface DeviceMapper {
     List<Device> page(@Param("keyword") String keyword,
                       @Param("type") String type,
                       @Param("status") Integer status,
+                      @Param("onlyUserId") Long onlyUserId,
                       @Param("offset") int offset,
                       @Param("size") int size);
 
     long count(@Param("keyword") String keyword,
                @Param("type") String type,
-               @Param("status") Integer status);
+               @Param("status") Integer status,
+               @Param("onlyUserId") Long onlyUserId);
 
     Device findById(@Param("id") Long id);
 

@@ -3,7 +3,9 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">工作台</h2>
-        <p class="page-desc">今日检测与预警概况，数据均来自平台数据库实时统计</p>
+        <p class="page-desc">{{ isAdmin
+          ? '今日检测与预警概况，数据均来自平台数据库实时统计'
+          : '本人今日检测与预警概况，数据均来自平台数据库实时统计' }}</p>
       </div>
       <div class="head-actions">
         <router-link :to="{ name: 'detect' }" class="btn btn-primary">发起图片检测</router-link>
@@ -141,9 +143,13 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { getUser } from '../api/request'
 import Chart from '../components/Chart.vue'
 import LevelTag from '../components/LevelTag.vue'
 import { statApi, warningApi } from '../api'
+
+const user = getUser()
+const isAdmin = computed(() => user?.role === 'ADMIN')
 
 const loading = ref(true)
 const loadingWarn = ref(true)

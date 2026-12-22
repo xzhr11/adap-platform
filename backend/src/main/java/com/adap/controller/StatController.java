@@ -30,6 +30,6 @@ public class StatController {
 
     @GetMapping("/report")
     public Result<ReportVO> report(@RequestParam(defaultValue = "7") int days) {
-        return Result.ok(statService.report(days));
+        return Result.ok(statService.report(days, UserContext.require()));
     }
 }

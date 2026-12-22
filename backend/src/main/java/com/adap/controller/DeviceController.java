@@ -38,13 +38,13 @@ public class DeviceController {
                                            @RequestParam(required = false) Integer status,
                                            @RequestParam(defaultValue = "1") int page,
                                            @RequestParam(defaultValue = "10") int size) {
-        return Result.ok(deviceService.page(keyword, type, status, page, size));
+        return Result.ok(deviceService.page(keyword, type, status, page, size, UserContext.require()));
     }
 
     @PostMapping
     public Result<Void> create(@Valid @RequestBody DeviceForm form) {
         form.setId(null);
-        deviceService.save(form);
+        deviceService.save(form, UserContext.require());
         return Result.ok();
     }
 
@@ -53,16 +53,13 @@ public class DeviceController {
         if (form.getId() == null) {
             throw new BizException("缺少设备编号");
         }
-        deviceService.save(form);
+        deviceService.save(form, UserContext.require());
         return Result.ok();
     }
 
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
-        if (!UserContext.require().isAdmin()) {
-            throw new BizException(403, "仅管理员可删除设备");
-        }
-        deviceService.delete(id);
+        deviceService.delete(id, UserContext.require());
         return Result.ok();
     }
 }

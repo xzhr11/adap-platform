@@ -114,6 +114,7 @@ CREATE TABLE device (
     status       TINYINT     NOT NULL DEFAULT 1,
     install_date DATE,
     remark       VARCHAR(200),
+    user_id      BIGINT,
     create_time  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
 );

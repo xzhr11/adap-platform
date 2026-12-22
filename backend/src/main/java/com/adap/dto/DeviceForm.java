@@ -33,6 +33,9 @@ public class DeviceForm {
 
     private Integer status = 1;
 
+    /** 归属人：仅管理员可指定，操作员新增时自动归属自己 */
+    private Long ownerId;
+
     @JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate installDate;
 

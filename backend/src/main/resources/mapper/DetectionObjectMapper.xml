@@ -49,6 +49,9 @@
             <if test="startDate != null and startDate != ''">
                 AND t.create_time &gt;= #{startDate}
             </if>
+            <if test="userId != null">
+                AND t.user_id = #{userId}
+            </if>
         </where>
         GROUP BY o.label_cn
         ORDER BY total DESC

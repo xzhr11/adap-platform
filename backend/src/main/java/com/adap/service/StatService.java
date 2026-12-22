@@ -10,5 +10,5 @@ public interface StatService {
     DashboardVO dashboard(LoginUser user);
 
     /** 统计报表（最近 N 天） */
-    ReportVO report(int days);
+    ReportVO report(int days, LoginUser user);
 }

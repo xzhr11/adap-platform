@@ -3,7 +3,9 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">统计报表</h2>
-        <p class="page-desc">按时间范围汇总检测任务、预警等级与目标类别，数据来源为检测记录明细</p>
+        <p class="page-desc">{{ isAdmin
+          ? '按时间范围汇总检测任务、预警等级与目标类别，数据来源为检测记录明细'
+          : '统计范围为本人的检测数据：本人任务数、本人预警与处置率' }}</p>
       </div>
       <div class="range">
         <button v-for="d in [7, 30, 90]" :key="d" class="btn btn-sm" :class="{ 'btn-primary': days === d }" @click="changeDays(d)">
@@ -82,8 +84,12 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { getUser } from '../api/request'
 import Chart from '../components/Chart.vue'
 import { statApi } from '../api'
+
+const user = getUser()
+const isAdmin = computed(() => user?.role === 'ADMIN')
 
 const days = ref(7)
 const loading = ref(true)

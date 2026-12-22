@@ -18,6 +18,9 @@ public class WarningQuery {
     private String endDate;
     private Long taskId;
 
+    /** 仅查询该用户任务产生的预警（操作员数据隔离用） */
+    private Long onlyUserId;
+
     /** 供 MyBatis 使用的模糊匹配串 */
     public String getKeywordLike() {
         return keyword == null || keyword.trim().isEmpty() ? null : "%" + keyword.trim() + "%";

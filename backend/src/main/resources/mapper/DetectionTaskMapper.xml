@@ -142,15 +142,32 @@
     </select>
 
     <select id="countToday" resultType="long">
-        SELECT COUNT(*) FROM detection_task WHERE create_time &gt;= CURRENT_DATE
+        SELECT COUNT(*) FROM detection_task
+        <where>
+            create_time &gt;= CURRENT_DATE
+            <if test="userId != null">
+                AND user_id = #{userId}
+            </if>
+        </where>
     </select>
 
     <select id="countAll" resultType="long">
         SELECT COUNT(*) FROM detection_task
+        <where>
+            <if test="userId != null">
+                user_id = #{userId}
+            </if>
+        </where>
     </select>
 
     <select id="avgCost" resultType="java.lang.Double">
-        SELECT AVG(cost_ms) FROM detection_task WHERE cost_ms &gt; 0
+        SELECT AVG(cost_ms) FROM detection_task
+        <where>
+            cost_ms &gt; 0
+            <if test="userId != null">
+                AND user_id = #{userId}
+            </if>
+        </where>
     </select>
 
     <select id="listSince" resultMap="taskMap">
@@ -160,6 +177,9 @@
         <where>
             <if test="startDate != null and startDate != ''">
                 create_time &gt;= #{startDate}
+            </if>
+            <if test="userId != null">
+                AND user_id = #{userId}
             </if>
         </where>
         ORDER BY create_time ASC

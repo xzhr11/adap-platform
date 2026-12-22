@@ -23,6 +23,12 @@ public class Device {
     private String remark;
     private LocalDateTime createTime;
 
+    /** 归属人（登记/负责该设备的用户） */
+    private Long userId;
+
     /** 关联查询字段：绑定车辆的车牌号 */
     private String plateNo;
+
+    /** 关联查询字段：归属人姓名 */
+    private String ownerName;
 }
