@@ -24,6 +24,9 @@
         <div class="card-body">
           <div class="meta-grid">
             <div><span>原始文件</span><b>{{ task.sourceName }}</b></div>
+            <div><span>素材类型</span><b>{{ task.mediaType === 'VIDEO' ? '视频抽帧' : '单帧图片' }}</b></div>
+            <div v-if="task.mediaType === 'VIDEO'"><span>视频时长</span><b>{{ (task.durationMs / 1000).toFixed(1) }} s</b></div>
+            <div v-if="task.mediaType === 'VIDEO'"><span>抽帧 / 最危险帧</span><b>{{ task.frameCount }} 帧 / {{ (task.worstTimeMs / 1000).toFixed(1) }} s</b></div>
             <div><span>关联车辆</span><b>{{ task.plateNo || '未关联' }}</b></div>
             <div><span>提交人</span><b>{{ task.userName || '-' }}</b></div>
             <div><span>本车速度</span><b>{{ task.ownSpeed }} km/h</b></div>
@@ -42,10 +45,28 @@
         </div>
       </div>
 
+      <div v-if="frames.length" class="card" style="margin-bottom: 16px">
+        <div class="card-head">
+          <div class="card-title">
+            风险时间轴
+            <span class="card-sub">共 {{ frames.length }} 个抽样帧，标红点为风险最高的一帧</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <Chart :option="timelineOption" :height="190" />
+          <div class="hint">
+            每点为该抽样帧的最高风险分：85 分以上为高风险、60-84 分为中风险、30-59 分为低风险。
+            视频按上传时设定的间隔抽帧，帧数上限 12。
+          </div>
+        </div>
+      </div>
+
       <div class="grid detail-grid">
         <div class="card">
           <div class="card-head">
-            <div class="card-title">检测画面</div>
+            <div class="card-title">
+              {{ task.mediaType === 'VIDEO' ? '最危险帧画面' : '检测画面' }}
+            </div>
             <div class="legend">
               <span><i class="dot dot-high"></i>高风险</span>
               <span><i class="dot dot-medium"></i>中风险</span>
@@ -61,6 +82,10 @@
                    :style="boxStyle(obj)">
                 <span class="bbox-label">{{ obj.labelCn }} {{ (obj.confidence * 100).toFixed(0) }}%<template v-if="obj.distanceM"> · {{ obj.distanceM }}m</template></span>
               </div>
+            </div>
+            <div v-if="task.mediaType === 'VIDEO'" class="hint">
+              画面取自视频第 {{ (task.worstTimeMs / 1000).toFixed(1) }} 秒，是本段视频中风险分最高的一帧；
+              下方目标明细与右侧预警均对应这一帧。
             </div>
             <div class="hint">
               测距采用单目几何模型（焦距与相机高度可在 application.yml 中重新标定），
@@ -130,16 +155,21 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import LevelTag from '../components/LevelTag.vue'
+import Chart from '../components/Chart.vue'
 import { detectionApi } from '../api'
+import { riskTimelineOption } from '../utils/timeline'
 
 const route = useRoute()
 const loading = ref(true)
 const task = ref(null)
 const objects = ref([])
 const warnings = ref([])
+const frames = ref([])
+
+const timelineOption = computed(() => riskTimelineOption(frames.value))
 
 function boxStyle(obj) {
   const width = task.value.imageWidth || 1
@@ -158,6 +188,7 @@ onMounted(async () => {
     task.value = data.task
     objects.value = data.objects
     warnings.value = data.warnings
+    frames.value = data.frames || []
   } catch (e) {
     task.value = null
   } finally {

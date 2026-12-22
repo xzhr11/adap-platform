@@ -11,6 +11,11 @@ export const detectionApi = {
     timeout: 90000,
     silent: true
   }),
+  video: (formData) => request.post('/detection/video', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 180000,
+    silent: true
+  }),
   tasks: (params) => request.get('/detection/tasks', { params }),
   detail: (id) => request.get(`/detection/tasks/${id}`),
   health: () => request.get('/detection/health', { silent: true })
@@ -28,6 +33,13 @@ export const vehicleApi = {
   create: (data) => request.post('/vehicles', data),
   update: (data) => request.put('/vehicles', data),
   remove: (id) => request.delete(`/vehicles/${id}`)
+}
+
+export const deviceApi = {
+  page: (params) => request.get('/devices', { params }),
+  create: (data) => request.post('/devices', data),
+  update: (data) => request.put('/devices', data),
+  remove: (id) => request.delete(`/devices/${id}`)
 }
 
 export const statApi = {

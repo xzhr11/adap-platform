@@ -19,6 +19,7 @@ const routes = [
       { path: 'tasks/:id', name: 'taskDetail', component: () => import('../views/TaskDetail.vue'), meta: { title: '检测详情' } },
       { path: 'warnings', name: 'warnings', component: () => import('../views/Warnings.vue'), meta: { title: '预警管理' } },
       { path: 'vehicles', name: 'vehicles', component: () => import('../views/Vehicles.vue'), meta: { title: '车辆档案' } },
+      { path: 'devices', name: 'devices', component: () => import('../views/Devices.vue'), meta: { title: '设备管理' } },
       { path: 'stats', name: 'stats', component: () => import('../views/Stats.vue'), meta: { title: '统计报表' } },
       { path: 'users', name: 'users', component: () => import('../views/Users.vue'), meta: { title: '用户管理', admin: true } }
     ]

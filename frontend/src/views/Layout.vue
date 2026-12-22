@@ -68,6 +68,7 @@ const icon = {
   detect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l4-4 3 3 3-4 5 5"/><circle cx="9" cy="9.5" r="1.2"/></svg>',
   warnings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/></svg>',
   vehicles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16v-4l2-4h12l2 4v4"/><path d="M4 16h16"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/></svg>',
+  devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="13" height="10" rx="1.5"/><path d="M16 10.5l5-2.5v8l-5-2.5"/><path d="M7 20h6"/></svg>',
   monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12h4l2.5-6 3 12 2.5-6H22"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.9-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 5.5a3 3 0 010 5.6"/><path d="M17.5 14.6c2 .6 3.2 2 3.6 4.4"/></svg>'
@@ -80,6 +81,7 @@ const menus = computed(() => {
     { name: 'detect', label: '检测中心', icon: icon.detect },
     { name: 'warnings', label: '预警管理', icon: icon.warnings },
     { name: 'vehicles', label: '车辆档案', icon: icon.vehicles },
+    { name: 'devices', label: '设备管理', icon: icon.devices },
     { name: 'stats', label: '统计报表', icon: icon.stats }
   ]
   if (user?.role === 'ADMIN') {
