@@ -1,0 +1,433 @@
+# 电动车辅助驾驶感知与预警平台
+
+《智能系统开发》期末大作业 · 基于 YOLOv8 与单目测距的前方目标感知、碰撞分级预警与处置闭环系统。
+
+---
+
+## 一、基本信息与开发模式申报
+
+| 项目 | 内容 |
+| --- | --- |
+| 姓名 | 【待填写】 |
+| 学号 | 【待填写】 |
+| 班级 | 【待填写】 |
+| 作品名称 | 电动车辅助驾驶感知与预警平台 |
+| 申报轨道 | **轨道 B：AI 辅助开发** |
+| 后端技术栈 | Spring Boot 2.7.18 + Spring MVC + MyBatis 2.3.1 + MySQL 8 |
+| 前端技术栈 | Vue 3 + Vue Router 4 + axios + ECharts 5 + Vite 5 |
+| 智能能力 | Python Flask + Ultralytics YOLOv8n（PyTorch，支持 CUDA / Apple MPS） |
+| Git 仓库地址 | 【待填写，Gitee 公开仓库】 |
+
+**开发模式申报说明**：本作品的代码由 AI 辅助生成，本人负责需求定义、算法规则设计、风险阈值的反复调参、页面布局与文案打磨、联调排错与文档撰写。系统在数据库设计、测距与分级规则的合理性、预警去重策略、界面信息密度等方面均经过人工调整，不属于“一句提示词直出”的毛坯系统。若有幸被抽查答辩，本人可以逐段讲解 `DetectionServiceImpl`、`RiskEngine` 与前端 `Detect.vue` 的实现思路与调参依据。
+
+---
+
+## 二、系统概述与创意亮点
+
+### 2.1 系统定位
+
+园区、校园、厂区里大量使用电动巡逻车、观光车、低速物流车。这类车辆通常没有毫米波雷达或激光雷达，但车上往往已经装了行车记录仪。本系统要解决的问题是：**用一台普通摄像头拍到的单帧画面，判断前方有哪些目标、离本车大约多远、是否存在碰撞风险，并把预警变成可追踪、可处置、可统计的业务记录。**
+
+系统不追求实车部署，而是把“感知—判定—处置—复盘”这条链路完整地做成一个可运行的后端业务系统，其中感知部分用独立的 Python 模型服务承担，业务部分全部落在 Java 侧。
+
+### 2.2 核心业务流程
+
+```
+登录 → 车辆档案维护 → 提交检测（上传车载视角图片 + 关联车辆 + 本车速度）
+     → YOLOv8 识别目标（车辆 / 行人 / 非机动车 / 信号灯）
+     → 单目几何测距 → 类别阈值 + TTC 双通道分级 → 生成预警（去重、限流）
+     → 预警管理（筛选、查看依据、填写处置说明，形成闭环）
+     → 工作台 / 统计报表（按天趋势、类别分布、风险等级分布、处置率）
+```
+
+### 2.3 主要亮点
+
+1. **检测与业务解耦**。Python 服务只做“图 → 检测框”，不承担任何业务判断；测距、分级、预警文案、去重、限流全部由 Java 侧的 `RiskEngine` 与 `DetectionServiceImpl` 完成。好处是模型可以随时替换（YOLOv8n → YOLOv8s / 自训练模型），业务规则不受影响。
+2. **可解释的风险模型，而不是黑盒打分**。先用针孔相机模型把检测框底边换算成纵向距离，再按目标类别走两套规则：弱势交通参与者（行人、非机动车、摩托车）以绝对距离分级；机动车在有本车速度时用 TTC（碰撞时间）分级，静止或低速时退化为距离分级。每条预警的 `detail` 字段直接写出“距离多少米、TTC 多少秒、为什么这样判”，处置人员看得懂依据。
+3. **预警去重与限流**（真实业务里最容易被忽略的一环）。同一帧里常出现七八个同类目标，如果每个目标都生成一条预警，页面会被瞬间刷屏。系统用 `label + level` 作为池的 key，同类同级只保留距离最近的一条；再额外检测“多目标聚集”（中高风险目标 ≥ 3 个）合并成一条场景预警；最终按等级与距离排序，最多保留 6 条。
+4. **业务闭环与可追溯**。每次检测都留存原图、目标明细（置信度、估算距离、风险分、检测框坐标）和耗时；预警可以标记处置并写下处置说明；报表按天汇总任务数、预警数、处置率与类别分布，全部来自数据库真实聚合，没有写死的假图表。
+5. **权限与边界状态**。JWT 无状态鉴权 + 拦截器统一校验；管理员可管理用户与车辆档案，操作员只能看到自己提交的检测任务与预警；前端补齐了 Loading、空状态、表单校验、失败提示和分页，接口异常时页面不会白屏。
+6. **可复现的工程细节**。提供 MySQL 建表与初始化脚本；另外提供 `demo` profile（H2 内存库，MySQL 兼容模式），没有安装 MySQL 的机器也能一条命令把系统跑起来，方便验收。
+
+---
+
+## 三、技术架构与目录结构
+
+### 3.1 整体架构
+
+```
+┌────────────────────────────┐
+│  Vue 3 单页应用（:5173）    │
+│  登录 / 工作台 / 检测中心   │
+│  预警管理 / 车辆 / 报表     │
+│  / 用户管理                │
+└─────────────┬──────────────┘
+              │ axios（Bearer Token），Vite 代理 /api、/uploads
+┌─────────────▼──────────────┐        HTTP 多部分表单
+│ Spring Boot 后端（:8080）   │  ──────────────────────┐
+│ Controller → Service       │                        │
+│   → Mapper(MyBatis)        │                        ▼
+│   → MySQL / H2             │            ┌───────────────────────┐
+│ 拦截器 JWT 鉴权、统一返回   │            │ Flask 检测服务（:5001）│
+│ RiskEngine 测距与分级       │            │ Ultralytics YOLOv8n   │
+└────────────────────────────┘            │ PyTorch（MPS/CUDA/CPU）│
+                                          └───────────────────────┘
+```
+
+### 3.2 主要依赖
+
+| 端 | 依赖 | 版本 | 用途 |
+| --- | --- | --- | --- |
+| 后端 | Spring Boot | 2.7.18 | Web 容器、自动配置 |
+| 后端 | mybatis-spring-boot-starter | 2.3.1 | 持久层 |
+| 后端 | mysql-connector-j | 随 Boot 管理 | MySQL 驱动 |
+| 后端 | h2 | 随 Boot 管理 | demo profile 演示库 |
+| 后端 | jjwt | 0.11.5 | 签发 / 校验 JWT |
+| 后端 | spring-security-crypto | 随 Boot 管理 | 仅用 BCrypt 做密码哈希 |
+| 前端 | vue / vue-router | 3.4 / 4.4 | 页面与路由 |
+| 前端 | axios | 1.7 | 接口请求与拦截器 |
+| 前端 | echarts | 5.5 | 趋势、分布图表 |
+| 前端 | vite | 5.4 | 开发服务器与构建 |
+| 检测 | Flask | 3.x | 模型服务 |
+| 检测 | ultralytics | 8.4 | YOLOv8 推理 |
+| 检测 | torch | 2.x | 推理后端（CUDA / MPS / CPU） |
+
+### 3.3 目录结构
+
+```
+电动车辅助驾驶感知与预警平台/
+├── backend/                              # Spring Boot 后端（Maven 工程）
+│   ├── pom.xml
+│   └── src/main/
+│       ├── java/com/adap/
+│       │   ├── AdapApplication.java       # 启动类
+│       │   ├── common/                    # Result / PageResult / 业务异常 / JWT / 当前用户
+│       │   ├── config/                    # 配置类、拦截器注册、数据初始化
+│       │   ├── interceptor/               # 登录拦截器
+│       │   ├── entity/                    # User / Vehicle / DetectionTask / DetectionObject / WarningRecord
+│       │   ├── dto/                       # 请求与视图对象
+│       │   ├── mapper/                    # MyBatis 接口
+│       │   ├── service/                   # 业务接口、RiskEngine、DetectClient
+│       │   │   └── impl/                  # 业务实现
+│       │   └── controller/                # REST 接口
+│       └── resources/
+│           ├── application.yml            # 正式配置（MySQL）
+│           ├── application-demo.yml       # 演示配置（H2）
+│           ├── db/h2-schema.sql, h2-data.sql
+│           └── mapper/*.xml               # MyBatis SQL
+├── frontend/                             # Vue 3 前端
+│   ├── vite.config.js                    # 开发代理：/api、/uploads → 8080
+│   └── src/
+│       ├── api/                          # axios 实例与接口封装
+│       ├── router/                       # 路由与登录守卫
+│       ├── components/                   # 图表、等级标签、分页
+│       ├── styles/global.css             # 设计变量与全局样式
+│       └── views/                        # 9 个业务页面
+├── detect-service/                       # Python 检测服务
+│   ├── app.py                            # /health、/api/detect
+│   ├── requirements.txt
+│   └── models/yolov8n.pt                 # 权重（不入库，按文档下载）
+├── sql/adap_mysql.sql                    # MySQL 建库建表 + 初始化数据
+├── tools/seed_demo_data.py               # 演示数据脚本（走真实接口）
+└── docs/
+    ├── 代码说明文档.docx                  # 本文档的 Word 版本
+    └── screenshots/                      # 运行截图
+```
+
+---
+
+## 四、核心代码与设计说明
+
+### 4.1 数据库设计（5 张表）
+
+| 表 | 说明 | 关键字段 |
+| --- | --- | --- |
+| `sys_user` | 系统用户 | `username`、`password`(BCrypt)、`role`（ADMIN/USER）、`status` |
+| `vehicle` | 电动车档案 | `plate_no`、`model`、`driver_name`、`status` |
+| `detection_task` | 一次检测任务 | `user_id`、`vehicle_id`、`image_path`、`own_speed`、`status`、`object_count`、`risk_level`、`max_score`、`cost_ms` |
+| `detection_object` | 目标明细（一任务多条） | `task_id`、`label`、`label_cn`、`confidence`、`bbox_x/y/w/h`、`distance_m`、`risk_level`、`risk_score` |
+| `warning_record` | 预警记录 | `task_id`、`vehicle_id`、`plate_no`、`warn_type`、`level`、`title`、`detail`、`object_label`、`distance_m`、`handled`、`handle_remark`、`handle_time` |
+
+设计上的两点取舍：
+
+- **不把目标框塞进 JSON 字段**，而是单独建 `detection_object` 表，方便按类别做统计（报表里的“目标类别分布”就是直接 `GROUP BY label`）。
+- **预警与目标分离**。一条预警可能来自单个目标（跟车距离不足），也可能来自整帧场景（多目标聚集），所以 `warning_record` 不设外键强制指向某个目标，只保留 `object_label` 与 `distance_m` 作为依据快照。
+
+### 4.2 后端调用链：一次图片检测的完整流程
+
+`DetectionController#upload` → `DetectionService#detect`：
+
+1. 校验文件类型（jpg/png/webp/bmp）与大小（≤ 10MB），按 `yyyyMMdd/UUID.ext` 落盘到 `uploads/`。
+2. 插入 `detection_task`（状态 `PENDING`），并解析关联车辆车牌，供预警记录落库。
+3. 置 `RUNNING`，`DetectClient` 以多部分表单把图片字节流 POST 到检测服务，超时 30s。
+4. 遍历检测结果：先写 `DetectionObject`，再交给 `RiskEngine.assess()` 算距离与等级，得到风险分的统一对象。
+5. 按 `label + level` 去重入池（保留距离最近的一条），补一条“多目标聚集”场景预警，排序后截断到 6 条。
+6. 批量写入目标与预警，回写任务结果（宽高、目标数、最高等级、最高分、耗时），返回 `TaskDetailVO` 给前端。
+
+失败路径同样完整：检测服务不可用时任务置 `FAILED` 并写入 `error_msg`，接口返回“检测服务未启动…”，前端用红字提示，不会留下半截数据。
+
+### 4.3 单目测距与风险分级（`RiskEngine`）
+
+测距用针孔相机模型，把检测框底边当作目标接地点：
+
+```
+f  = focal_px × imageWidth / refWidth
+d  = f × camera_height / (y_bottom − y_horizon)
+```
+
+其中 `y_bottom = bboxY + bboxH`，`y_horizon = imageHeight × horizonRatio`。`camera_height`、`focal_px`、`refWidth`、`horizonRatio` 全部在 `application.yml` 的 `app.camera` 下，可按车型重新标定。当分母 ≤ 2 像素（目标贴地平线）或结果超出 0.3–200m 时返回空，避免给出荒谬距离。
+
+分级规则（两套并行）：
+
+| 目标类型 | 判定依据 | 高风险 | 中风险 | 低风险 |
+| --- | --- | --- | --- | --- |
+| 行人 / 非机动车 / 摩托车 | 绝对距离 | ≤ 10m | 10–20m | 20–35m |
+| 机动车（本车速度 ≥ 1 时） | TTC = d / v | < 1.5s | 1.5–3s | 3–6s |
+| 机动车（静止 / 低速） | 绝对距离 | < 5m | 5–12m | 12–25m |
+| 信号灯 / 停止标志 | 距离提示 | — | — | ≤ 25m |
+
+阈值是两轮调参的结果：初版用 2/4/8s 的 TTC 阈值，导致几乎每张图都是清一色“高风险”，预警失去区分度；改为 1.5/3.0/6.0s 并配合去重后，同一张图才稳定输出“1 条高风险 + 1 条中风险场景预警”这种有层次的结论。
+
+### 4.4 预警去重与限流
+
+```java
+// 同类同等级只保留距离最近的一条，避免同一帧里重复刷屏
+Map<String, WarningRecord> warningPool = new LinkedHashMap<>();
+String key = obj.getLabel() + "#" + warning.getLevel();
+if (exist == null || closerThan(obj, exist)) {
+    warningPool.put(key, warning);
+}
+```
+
+之后再按 `等级降序 → 距离升序` 排序，截取前 6 条；若中高风险目标 ≥ 3 个且还没满 6 条，追加一条 `DENSE_SCENE` 场景预警。这一步决定了预警列表“人能看”，也是本系统与“模型跑通就交作业”的主要差别。
+
+### 4.5 持久层
+
+MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 打开后实体无需逐个写 `resultMap`（预警表因涉及统计复用保留了一份）。分页统一走 `LIMIT #{size} OFFSET #{offset}`，`size/offset` 在 `TaskQuery` 中由 `page` 换算，`count` 与 `page` 共用 `<sql id="listWhere">` 动态条件，避免两处 SQL 走偏：
+
+```xml
+<sql id="listWhere">
+  <where>
+    <if test="q.level != null and q.level != ''">AND level = #{q.level}</if>
+    <if test="q.handled != null">AND handled = #{q.handled}</if>
+    <if test="q.keywordLike != null">
+      AND (title LIKE #{q.keywordLike} OR plate_no LIKE #{q.keywordLike}
+           OR detail LIKE #{q.keywordLike})
+    </if>
+  </where>
+</sql>
+```
+
+报表的“按天统计”没有依赖数据库日期函数（H2 与 MySQL 对 `DATE_FORMAT` 的支持不同），而是在 `StatService` 里用 `DateUtil.daysAgoStart` 生成日期区间，再把结果按 `yyyy-MM-dd` 分组补齐空白天，保证两种数据库下图表一致。
+
+### 4.6 鉴权
+
+登录成功后 `JwtUtil` 用 `app.jwt-secret` 签发 12 小时有效期的 Token，载荷只放 `userId / username / role`。`AuthInterceptor` 校验 `Authorization: Bearer xxx`，把 `LoginUser` 放进 `UserContext`（`ThreadLocal`），`afterCompletion` 里清理，避免线程复用串号。接口层再按角色做一次判定：`WarningService`、`DetectionService` 对非管理员强制加上 `user_id = 当前用户` 的条件。
+
+### 4.7 前端页面与状态管理
+
+| 页面 | 路由 | 说明 |
+| --- | --- | --- |
+| 登录 | `/login` | 左侧介绍 + 右侧表单，展示测试账号 |
+| 工作台 | `/dashboard` | 今日任务/预警/待处理/平均耗时 + 7 天趋势 + 类别分布 + 最近任务 + 待处理预警 |
+| 检测中心 | `/detect` | 拖拽上传、关联车辆、本车速度、检测结果叠框、目标明细表、检测记录分页 |
+| 检测详情 | `/tasks/:id` | 任务信息、检测画面叠框、关联预警、目标明细 |
+| 预警管理 | `/warnings` | 按等级/状态/类型/关键词/日期筛选，处置弹窗 |
+| 车辆档案 | `/vehicles` | 增删改查、启停用 |
+| 统计报表 | `/stats` | 7/30/90 天切换，任务与预警趋势、类别与等级分布、处置率 |
+| 用户管理 | `/users` | 仅管理员可见，新增、重置密码、启停用 |
+
+状态管理没有引入 Pinia：登录态只有“token + 用户信息”，放在 `localStorage` 并由 `router` 前置守卫读取即可；页面内数据用 `ref/reactive` 局部管理，配合 `api/index.js` 的接口封装，避免为一个课程项目引入过重的状态层。`api/request.js` 统一注入 Token、统一解包 `Result`、401 时清理登录态并跳回登录页。
+
+---
+
+## 五、环境配置与运行指南
+
+### 5.1 版本要求
+
+| 组件 | 本项目实测版本 | 说明 |
+| --- | --- | --- |
+| JDK | 11.0.32 | Spring Boot 2.7 建议 8/11/17 |
+| Maven | 3.10.3 | 构建后端 |
+| MySQL | 8.x | 也可用 demo profile 跳过 |
+| Node.js | 22.23.2 | 前端构建 |
+| npm | 10.9.8 | 随 Node |
+| Python | 3.13（3.9+ 均可） | 检测服务 |
+| PyTorch | 2.x | 有 NVIDIA 显卡走 CUDA，Apple 芯片走 MPS，否则 CPU |
+
+### 5.2 第一步：准备数据库
+
+```bash
+mysql -uroot -p < sql/adap_mysql.sql
+```
+
+脚本会创建 `adap` 库、5 张表与索引，并写入 2 个账号（密码为占位符 `{init}`，由 `DataInitializer` 首次启动时替换为 `123456` 的 BCrypt 值，避免在 SQL 里硬编码哈希）与 3 台演示车辆。
+
+若不安装 MySQL，可直接用演示模式：
+
+```bash
+cd backend
+mvn spring-boot:run -Dspring-boot.run.profiles=demo
+```
+
+`demo` profile 用 H2 内存库 + `db/h2-schema.sql`、`db/h2-data.sql` 自动建表初始化；重启后数据回到初始状态，适合答辩演示。
+
+### 5.3 第二步：启动后端
+
+```bash
+cd backend
+# 按需修改 application.yml：数据库账号密码、app.camera 标定参数、检测服务地址
+mvn spring-boot:run
+# 或使用已构建的 jar
+java -jar target/adap-platform-1.0.0.jar
+```
+
+启动后访问 `http://127.0.0.1:8080/api/health` 应返回 `{"code":0,"msg":"ok",...}`。
+
+### 5.4 第三步：启动检测服务
+
+```bash
+cd detect-service
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+# 首次运行需准备权重：放到 detect-service/models/yolov8n.pt
+python app.py --port 5001
+```
+
+健康检查：`curl http://127.0.0.1:5001/health`，返回当前设备（`cuda` / `mps` / `cpu`）、权重路径与版本号。
+
+### 5.5 第四步：启动前端
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+```
+
+`vite.config.js` 已配置代理：`/api` 与 `/uploads` 转发到 `http://127.0.0.1:8080`，因此前端不需要处理跨域。
+
+### 5.6 默认账号
+
+| 账号 | 密码 | 角色 | 权限 |
+| --- | --- | --- | --- |
+| `admin` | `123456` | 管理员 | 全部功能，含用户管理、车辆维护 |
+| `operator` | `123456` | 操作员 | 检测、预警处置，只能查看自己的任务 |
+
+### 5.7 常见问题
+
+| 现象 | 原因与处理 |
+| --- | --- |
+| 上传后提示“检测服务未启动或调用失败” | 5001 端口未启动，或 `app.detect.url` 配置不一致 |
+| 图片能上传但结果区一直空 | 检查 `uploads/` 目录是否可写；后端日志中查看 `调用检测服务失败` |
+| 距离明显偏大/偏小 | `app.camera` 的 `height-m`、`focal-px`、`horizon-ratio` 是按记录仪视角标的，换成别的机位需重新标定 |
+| 登录 401 后一直跳登录页 | Token 过期（默认 12 小时）或 `app.jwt-secret` 变更 |
+| 端口被占用 | `lsof -ti:8080 \| xargs kill`，改 `server.port` 亦可 |
+
+---
+
+## 六、功能截图
+
+截图均为系统真实运行画面（Chrome 内核 1440×900 视口，2 倍像素密度），数据来自 MySQL/H2 中真实写入的检测记录。
+
+### 6.1 登录页
+
+![登录页](docs/screenshots/01-登录页.png)
+
+左侧说明系统定位与三条核心链路，右侧为登录表单，底部列出测试账号，方便验收时直接进入。
+
+### 6.2 工作台
+
+![工作台](docs/screenshots/02-工作台.png)
+
+四项关键指标（今日任务、今日预警、待处理预警、平均推理耗时）来自实时聚合；中部是近 7 天预警趋势与目标类别分布；底部并排展示最近检测任务与待处理预警，可直接跳到详情或处理。
+
+### 6.3 检测中心 · 上传
+
+![检测中心上传](docs/screenshots/03-检测中心-上传前.png)
+
+左侧选择图片并关联车辆、填写本车速度，右侧展示检测结果与目标明细，下方是带筛选的检测记录分页列表。
+
+### 6.4 检测中心 · 检测结果
+
+![检测结果](docs/screenshots/04-检测结果.png)
+
+上传记录仪视角的道路图片后，检测框按风险等级着色叠加在原图上，标签同时给出置信度与估算距离；右侧列出分级预警，并给出“与前车距离约 3.8m，按 40km/h 行驶 TTC≈0.3s”的判定依据。
+
+### 6.5 检测详情
+
+![检测详情](docs/screenshots/05-检测详情.png)
+
+单次任务的完整留痕：原始文件、关联车辆、提交人、本车速度、图像尺寸、推理耗时；下方是目标明细（置信度、估算距离、风险分、检测框坐标）与本次生成的预警。
+
+### 6.6 预警管理
+
+![预警管理](docs/screenshots/06-预警管理.png)
+
+支持按等级、处置状态、预警类型、关键词（标题/车牌/说明）与日期区间筛选；每行给出目标类别与距离，已处置的显示“查看”，未处置的显示“处置”。
+
+### 6.7 预警处置
+
+![预警处置](docs/screenshots/07-预警处置弹窗.png)
+
+弹窗展示预警的完整依据（等级、标题、判定依据、目标、距离、关联车辆、产生时间），下方填写处置说明（限 200 字）后标记为已处置，处置人与时间一并留痕。
+
+### 6.8 车辆档案
+
+![车辆档案](docs/screenshots/08-车辆档案.png)
+
+维护车牌号、车型、责任人与状态；停用的车辆不会出现在检测页的下拉列表中。
+
+### 6.9 统计报表
+
+![统计报表](docs/screenshots/09-统计报表.png)
+
+7/30/90 天切换；任务数与预警数双轴趋势、目标类别分布、风险等级分布（环形图）、预警类型分布，以及处置率。所有数字来自数据库聚合，空区间会显示为 0 而不是编造数据。
+
+### 6.10 用户管理
+
+![用户管理](docs/screenshots/10-用户管理.png)
+
+仅管理员可见：新增账号、重置密码、启停用；停用后立即无法登录（拦截器每次校验用户状态）。
+
+---
+
+## 附录 A：接口清单
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/auth/login` | 登录，返回 Token 与用户信息 |
+| GET | `/api/auth/me` | 当前登录用户 |
+| POST | `/api/detection/upload` | 上传图片并执行检测（multipart：file、vehicleId、ownSpeed） |
+| GET | `/api/detection/tasks` | 检测任务分页（关键词、状态、风险等级、日期） |
+| GET | `/api/detection/tasks/{id}` | 任务详情（含目标明细与预警） |
+| GET | `/api/detection/health` | 检测服务可用性 |
+| GET | `/api/warnings` | 预警分页（等级、类型、处置状态、关键词、日期） |
+| POST | `/api/warnings/{id}/handle` | 处置预警 |
+| GET/POST/PUT/DELETE | `/api/vehicles` | 车辆档案增删改查 |
+| GET | `/api/vehicles/all` | 下拉用车辆列表 |
+| GET | `/api/stats/dashboard` | 工作台指标 |
+| GET | `/api/stats/report?days=7` | 报表数据 |
+| GET/POST | `/api/users` | 用户列表与新增（管理员） |
+| PUT | `/api/users/{id}/status`、`/api/users/{id}/password` | 启停用、重置密码 |
+| GET | `/api/health` | 后端健康检查 |
+
+## 附录 B：风险参数与局限性
+
+- 相机标定参数见 `application.yml → app.camera`：`height-m: 1.35`（记录仪安装高度）、`focal-px: 900`（以 1280 宽为基准的焦距）、`ref-width: 1280`、`horizon-ratio: 0.42`（地平线位置比例）。
+- 目标类别映射与中文名在 `RiskEngine.toChinese()`，覆盖 car / bus / truck / person / bicycle / motorcycle / traffic light / stop sign。
+- 局限性如实说明：单目测距假设地面平坦、目标接地点可见，因此对坡道、俯拍、遮挡场景的估计会失真；TTC 只考虑本车速度，不考虑前车运动；模型为 COCO 预训练的 YOLOv8n，未针对园区电动车场景微调，夜间与雨雾条件效果下降。这些都在系统内以文字提示的方式告知使用者，而不是把指标包装成“高精度”。
+
+## 附录 C：Git 提交规划
+
+仓库按开发顺序分阶段提交，便于体现演进过程：
+
+1. 初始化工程与目录说明（README、.gitignore）
+2. 后端骨架：启动类、统一返回、异常处理、JWT 与拦截器
+3. 数据库脚本与实体、Mapper
+4. 后端业务：车辆、检测、预警、统计、用户
+5. Python 检测服务与权重说明
+6. 前端工程与登录、布局
+7. 前端业务页面（工作台、检测、预警、车辆、报表、用户）
+8. 演示数据脚本与联调修复
+9. 文档与运行截图
