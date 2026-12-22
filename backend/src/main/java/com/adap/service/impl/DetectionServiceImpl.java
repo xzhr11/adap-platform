@@ -4,6 +4,7 @@ import com.adap.common.BizException;
 import com.adap.common.DateUtil;
 import com.adap.common.LoginUser;
 import com.adap.common.PageResult;
+import com.adap.dto.AlertMessage;
 import com.adap.dto.DetectResult;
 import com.adap.dto.TaskDetailVO;
 import com.adap.dto.TaskQuery;
@@ -18,6 +19,7 @@ import com.adap.mapper.WarningMapper;
 import com.adap.service.DetectClient;
 import com.adap.service.DetectionService;
 import com.adap.service.RiskEngine;
+import com.adap.ws.AlertWebSocketHandler;
 import com.adap.config.AppProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -59,6 +61,7 @@ public class DetectionServiceImpl implements DetectionService {
     private final DetectClient detectClient;
     private final RiskEngine riskEngine;
     private final AppProperties properties;
+    private final AlertWebSocketHandler alertHandler;
 
     public DetectionServiceImpl(DetectionTaskMapper taskMapper,
                                 DetectionObjectMapper objectMapper,
@@ -66,7 +69,8 @@ public class DetectionServiceImpl implements DetectionService {
                                 VehicleMapper vehicleMapper,
                                 DetectClient detectClient,
                                 RiskEngine riskEngine,
-                                AppProperties properties) {
+                                AppProperties properties,
+                                AlertWebSocketHandler alertHandler) {
         this.taskMapper = taskMapper;
         this.objectMapper = objectMapper;
         this.warningMapper = warningMapper;
@@ -74,6 +78,7 @@ public class DetectionServiceImpl implements DetectionService {
         this.detectClient = detectClient;
         this.riskEngine = riskEngine;
         this.properties = properties;
+        this.alertHandler = alertHandler;
     }
 
     @Override
@@ -244,6 +249,15 @@ public class DetectionServiceImpl implements DetectionService {
         task.setMaxScore(maxScore);
         task.setCostMs(cost);
         taskMapper.updateResult(task);
+
+        // 实时推送：把本次最紧急的几条预警推给在线页面（管理员全收，操作员只收自己的任务）
+        if (!warnings.isEmpty()) {
+            int pushCount = Math.min(3, warnings.size());
+            for (int i = 0; i < pushCount; i++) {
+                WarningRecord item = warnings.get(i);
+                alertHandler.push(AlertMessage.of(item, task.getId(), plateNo), user.getId());
+            }
+        }
 
         TaskDetailVO vo = new TaskDetailVO();
         task.setCreateTime(LocalDateTime.now());
