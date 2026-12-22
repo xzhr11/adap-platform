@@ -249,7 +249,7 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 | --- | --- | --- |
 | JDK | 11.0.32 | Spring Boot 2.7 建议 8/11/17 |
 | Maven | 3.10.3 | 构建后端 |
-| MySQL | 8.x | 也可用 demo profile 跳过 |
+| MySQL | 9.6.0（本次实测通过），8.0 及以上均可 | 也可用 demo profile 跳过 |
 | Node.js | 22.23.2 | 前端构建 |
 | npm | 10.9.8 | 随 Node |
 | Python | 3.13（3.9+ 均可） | 检测服务 |
@@ -262,6 +262,10 @@ mysql -uroot -p < sql/adap_mysql.sql
 ```
 
 脚本会创建 `adap` 库、5 张表与索引，并写入 2 个账号（密码为占位符 `{init}`，由 `DataInitializer` 首次启动时替换为 `123456` 的 BCrypt 值，避免在 SQL 里硬编码哈希）与 3 台演示车辆。
+
+该脚本已在 MySQL 9.6.0 实例上实际导入验证：执行完成后 `show tables` 可见 `sys_user`、`vehicle`、`detection_task`、`detection_object`、`warning_record` 五张表。**注意脚本开头是 `DROP DATABASE IF EXISTS adap`，重复执行会清空已有数据。**
+
+`application.yml` 中的连接串与账号（`root / 123456`）需按本机实际配置修改，改完即可正常启动；本项目源码包内的配置就是本机实测通过的那一份。
 
 若不安装 MySQL，可直接用演示模式：
 
