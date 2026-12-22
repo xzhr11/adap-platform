@@ -33,9 +33,10 @@
 ### 2.2 核心业务流程
 
 ```
-登录 → 车辆档案维护 → 提交检测（上传车载视角图片 + 关联车辆 + 本车速度）
-     → YOLOv8 识别目标（车辆 / 行人 / 非机动车 / 信号灯）
+登录 → 车辆档案维护 → 提交检测（上传车载视角图片/视频 + 关联车辆 + 本车速度）
+     → YOLOv8 识别目标（车辆 / 行人 / 非机动车 / 信号灯）；视频按间隔抽帧逐帧识别
      → 单目几何测距 → 类别阈值 + TTC 双通道分级 → 生成预警（去重、限流）
+     → 视频任务额外汇总逐帧得分，绘制风险时间轴并定位最危险帧
      → 预警同时通过 WebSocket 实时推送到页面（顶部提示 + 监控页预警流）
      → 预警管理（筛选、查看依据、填写处置说明，形成闭环）
      → 工作台 / 统计报表（按天趋势、类别分布、风险等级分布、处置率）
@@ -50,6 +51,8 @@
 5. **权限与边界状态**。JWT 无状态鉴权 + 拦截器统一校验；管理员可管理用户与车辆档案，操作员只能看到自己提交的检测任务与预警；前端补齐了 Loading、空状态、表单校验、失败提示和分页，接口异常时页面不会白屏。
 6. **可复现的工程细节**。提供 MySQL 建表与初始化脚本；另外提供 `demo` profile（H2 内存库，MySQL 兼容模式），没有安装 MySQL 的机器也能一条命令把系统跑起来，方便验收。
 7. **实时预警通道**。检测一完成，预警立刻经 WebSocket 推到所有在线页面：顶部弹出风险提示，实时监控页的预警流同步追加新条目。握手阶段用登录令牌鉴权，管理员接收全部预警、操作员只接收自己任务的预警；客户端 25 秒心跳探测假连接，断线后按 3 秒起步退避重连。这条链路把“检测 → 预警 → 处置”从人工刷新页面变成事件驱动。
+8. **视频抽帧检测与风险时间轴**。行车记录仪真正产出的是视频而不是单帧图片。系统支持直接上传 mp4/mov/avi（≤ 200MB），按设定的间隔（0.5/1/2 秒）在视频上均匀抽帧（上限 12 帧），一次请求批量送检；每帧都走与图片完全相同的测距与分级逻辑，逐帧得分连成一条风险时间轴，自动挑出风险最高的一帧作为任务封面与详情页主画面。这样“整段行程哪里最危险”是算出来的，不是靠人工逐张翻图。
+9. **设备档案管理**。检测数据要能追溯到采集设备，因此单独维护设备台账（编号、名称、类型、绑定车辆、状态、安装日期、备注），支持编号/名称/车牌检索、类型与状态筛选、分页与增删改；设备编号全局唯一，删除仅限管理员。
 
 ---
 
@@ -61,21 +64,23 @@
 ┌────────────────────────────┐
 │  Vue 3 单页应用（:5173）    │
 │  登录 / 工作台 / 检测中心   │
-│  预警管理 / 车辆 / 报表     │
-│  / 用户管理                │
+│  预警管理 / 车辆 / 设备     │
+│  / 报表 / 用户管理          │
 └─────────────┬──────────────┘
               │ axios（Bearer Token），Vite 代理 /api、/uploads
               │ WebSocket /ws/alerts（握手带令牌，服务端主动推送预警）
-┌─────────────▼──────────────┐        HTTP 多部分表单
-│ Spring Boot 后端（:8080）   │  ──────────────────────┐
-│ Controller → Service       │                        │
-│   → Mapper(MyBatis)        │                        ▼
-│   → MySQL / H2             │            ┌───────────────────────┐
-│ 拦截器 JWT 鉴权、统一返回   │            │ Flask 检测服务（:5001）│
-│ RiskEngine 测距与分级       │            │ Ultralytics YOLOv8n   │
-└────────────────────────────┘            │ PyTorch（MPS/CUDA/CPU）│
-                                          └───────────────────────┘
+┌─────────────▼──────────────┐
+│ Spring Boot 后端（:8080）   │        HTTP 多部分表单
+│ Controller → Service       │            ┌────────────────────────┐
+│   → Mapper(MyBatis)        │  ─────────▶│ Flask 检测服务（:5001）│
+│   → MySQL / H2             │            │ /api/detect（单帧）     │
+│   → 逐帧判定/时间轴汇总      │            │ /api/detect-video（抽帧）│
+│ 拦截器 JWT 鉴权、统一返回   │            │ Ultralytics YOLOv8n    │
+│ RiskEngine 测距与分级       │            │ PyTorch（MPS/CUDA/CPU）│
+└────────────────────────────┘            └────────────────────────┘
 ```
+
+图片与视频共用同一套业务判定：视频由检测服务按间隔抽帧批量推理，返回逐帧检测框；Java 侧对每一帧调用同一个 `processFrame()`，因此测距、分级、去重、预警文案在两种媒体上完全一致。
 
 ### 3.2 主要依赖
 
@@ -109,7 +114,7 @@
 │       │   ├── config/                    # 配置类、拦截器注册、数据初始化
 │       │   ├── interceptor/               # 登录拦截器
 │       │   ├── ws/                        # 实时预警 WebSocket 端点
-│       │   ├── entity/                    # User / Vehicle / DetectionTask / DetectionObject / WarningRecord
+│       │   ├── entity/                    # User / Vehicle / DetectionTask / DetectionObject / DetectionFrame / Device / WarningRecord
 │       │   ├── dto/                       # 请求与视图对象
 │       │   ├── mapper/                    # MyBatis 接口
 │       │   ├── service/                   # 业务接口、RiskEngine、DetectClient
@@ -127,10 +132,11 @@
 │       ├── router/                       # 路由与登录守卫
 │       ├── components/                   # 图表、等级标签、分页
 │       ├── utils/realtime.js             # 实时预警通道（重连、心跳、消息分发）
+│       ├── utils/timeline.js             # 视频风险时间轴（ECharts 配置，两页面共用）
 │       ├── styles/global.css             # 设计变量与全局样式
-│       └── views/                        # 10 个业务页面（含实时监控）
+│       └── views/                        # 11 个业务页面（含实时监控、设备管理）
 ├── detect-service/                       # Python 检测服务
-│   ├── app.py                            # /health、/api/detect
+│   ├── app.py                            # /health、/api/detect、/api/detect-video
 │   ├── requirements.txt
 │   └── models/yolov8n.pt                 # 权重（不入库，按文档下载）
 ├── sql/adap_mysql.sql                    # MySQL 建库建表 + 初始化数据
@@ -144,20 +150,23 @@
 
 ## 四、核心代码与设计说明
 
-### 4.1 数据库设计（5 张表）
+### 4.1 数据库设计（7 张表）
 
 | 表 | 说明 | 关键字段 |
 | --- | --- | --- |
 | `sys_user` | 系统用户 | `username`、`password`(BCrypt)、`role`（ADMIN/USER）、`status` |
 | `vehicle` | 电动车档案 | `plate_no`、`model`、`driver_name`、`status` |
-| `detection_task` | 一次检测任务 | `user_id`、`vehicle_id`、`image_path`、`own_speed`、`status`、`object_count`、`risk_level`、`max_score`、`cost_ms` |
+| `detection_task` | 一次检测任务 | `user_id`、`vehicle_id`、`source_name`、`image_path`、`own_speed`、`status`、`object_count`、`risk_level`、`max_score`、`cost_ms`、`media_type`、`frame_count`、`duration_ms`、`worst_time_ms` |
 | `detection_object` | 目标明细（一任务多条） | `task_id`、`label`、`label_cn`、`confidence`、`bbox_x/y/w/h`、`distance_m`、`risk_level`、`risk_score` |
+| `detection_frame` | 视频逐帧时间轴（一视频任务多条） | `task_id`、`frame_index`、`time_ms`、`object_count`、`risk_level`、`max_score` |
 | `warning_record` | 预警记录 | `task_id`、`vehicle_id`、`plate_no`、`warn_type`、`level`、`title`、`detail`、`object_label`、`distance_m`、`handled`、`handle_remark`、`handle_time` |
+| `device` | 采集设备台账 | `device_no`(唯一)、`name`、`type`、`vehicle_id`、`status`、`install_date`、`remark` |
 
 设计上的两点取舍：
 
 - **不把目标框塞进 JSON 字段**，而是单独建 `detection_object` 表，方便按类别做统计（报表里的“目标类别分布”就是直接 `GROUP BY label`）。
 - **预警与目标分离**。一条预警可能来自单个目标（跟车距离不足），也可能来自整帧场景（多目标聚集），所以 `warning_record` 不设外键强制指向某个目标，只保留 `object_label` 与 `distance_m` 作为依据快照。
+- **时间轴单独建表**。视频每一帧的目标框数量太多（12 帧 × 多目标），全部落 `detection_object` 会让报表统计失真，因此 `detection_frame` 只存“第几帧、第几毫秒、目标数、该帧风险等级与最高分”这类一帧一行的汇总，前端画时间轴只查这张表；`detection_object` 则只保留最危险那一帧的目标明细与坐标。
 
 ### 4.2 后端调用链：一次图片检测的完整流程
 
@@ -269,6 +278,59 @@ clients.values().forEach(client -> {
 
 检测服务返回后，`DetectionServiceImpl` 在写库成功后取最紧急的 3 条预警调用 `alertHandler.push()`，因此页面看到的内容与数据库一致，不存在“推送一套、落库另一套”的问题。前端 `utils/realtime.js` 负责建连、心跳与退避重连，`Layout.vue` 统一订阅消息：非监控页只在顶部弹提示，监控页同时把预警插到流的最前面；未读数显示在侧边栏“实时监控”菜单上。
 
+### 4.9 视频抽帧检测与风险时间轴
+
+行车记录仪的实际素材是视频，这一节说明它如何复用第 4.2 节的单帧链路。整体分三段：**Python 抽帧 + 批量推理 → Java 逐帧判定 → 汇总时间轴与最危险帧**。
+
+第一段在检测服务侧。`POST /api/detect-video` 接收 `file`、`frames`（最大帧数，上限 12）、`interval`（抽帧间隔秒数），把视频落到临时文件后交给 `cv2.VideoCapture` 解码，按“步长抽帧 + 总数压缩”取均匀采样点：
+
+```python
+def sample_indexes(total_frames, fps, interval_s, max_frames):
+    step = max(1, int(round(fps * interval_s)))        # 1 秒间隔、30fps → 步长 30
+    idx = list(range(0, total_frames, step))
+    if len(idx) > max_frames:                           # 长视频超出上限时自动加大间隔
+        keep = max(1, len(idx) // max_frames)
+        idx = idx[::keep][:max_frames]
+    return idx, step
+
+# 一次 predict 批量推理，避免 12 次单帧推理的模型调用开销
+results = MODEL.predict(images, conf=CONF, iou=IOU, verbose=False)
+```
+
+返回体里每帧带 `index / time_ms / width / height / objects`，并且把抽帧图压成宽度 ≤ 960 的 JPEG base64（`image` 字段），前端只用来画最危险帧预览，不落库、不占磁盘。抽帧是**等间隔采样**而不是“关键帧抽取”，因为关键帧在车辆静止时可能连续几秒完全一样，会让时间轴失真。
+
+第二段在 Java 侧。`DetectionServiceImpl#detectVideo()` 复用了图片检测的业务内核——把原来写在 `detect()` 里的“目标 → 测距 → 分级 → 预警池 → 多目标聚集”整段抽成私有方法 `processFrame(task, items, width, height, speed, plateNo)`，单图调用一次，视频对每帧调用一次：
+
+```java
+// 视频：逐帧判定，记录时间轴，同时挑出最危险的一帧
+DetectionFrame row = new DetectionFrame();
+row.setFrameIndex(frame.getIndex());
+row.setTimeMs(frame.getTimeMs());
+FrameOutcome outcome = processFrame(task, frame.getObjects(), w, h, speed, plateNo);
+row.setObjectCount(outcome.objects.size());
+row.setRiskLevel(outcome.level);
+row.setMaxScore(outcome.score);
+timeline.add(row);
+
+if (score > worstScore || (score == worstScore && levelRank(outcome.level) > levelRank(worstLevel))) {
+    worstFrame = frame;              // 最危险帧：先比分数，同分再比等级
+    worstTimeMs = frame.getTimeMs();
+}
+```
+
+第三段是汇总与落库。最危险帧的 base64 解码后按 `yyyyMMdd/UUID.jpg` 存成任务封面并回填 `image_path`（列表、详情、报表都能直接用一张图代表这次视频检测），再对这一帧跑一次 `processFrame()` 得到入库用的目标明细与预警，这样“详情页看到的框”和“任务的风险等级”来自同一帧，不会互相矛盾。最后批量写入 `detection_frame`（一帧一行，供时间轴）、`detection_object`、`warning_record`，并推送 WebSocket 预警。
+
+前端 `utils/timeline.js` 把 `frames` 直接映射成 ECharts 折线：横轴是每个采样点的时刻，纵轴是该帧最高风险分，85 / 60 两条虚线对应高/中风险阈值，最高点用 `markPoint` 标出；检测中心与详情页共用这一份配置，因此两处的图形完全一致。抽帧上限与间隔暴露在界面上（0.5 / 1 / 2 秒，4 / 8 / 12 帧），并在卡片里写明“抽帧越多越细，耗时也越长；帧数超限时后台会自动加大间隔”，避免使用者误以为这是逐帧全量分析。
+
+### 4.10 设备档案管理
+
+检测记录要能回答“这条数据是哪台设备采的”，所以在车辆档案之外单独维护设备台账。
+
+- **数据与校验**：`device_no` 建唯一索引，Service 层在新增/修改前先 `countByNo` 预检，命中重复直接抛 `BizException("设备编号已存在")`，前端在弹窗内红字提示，不依赖数据库报错文案。
+- **列表查询**：`DeviceMapper.xml` 的 `page` 左连 `vehicle` 取 `plate_no` 作为展示字段（台账里同时能看到“绑定车辆”的车牌）；关键词在 Java 侧拼成 `%kw%` 后按编号、名称、车牌三列模糊匹配，另可按类型、状态筛选，`size` 上限 100。
+- **权限**：查询与新增/修改对所有登录用户开放，删除仅限 `ADMIN`（`@RequireRole` 注解 + 拦截器统一校验），前端对非管理员隐藏删除按钮。
+- **日期类型**：`install_date` 用 `LocalDate`，请求体 `DeviceForm` 与响应都依赖 `JacksonConfig` 中注册的 `yyyy-MM-dd` 序列化/反序列化。这里踩过一次坑：`JacksonConfig` 原先只注册了 `LocalDateTime`，`GET /api/devices` 直接 500（`Java 8 date/time type java.time.LocalDate not supported`），页面显示“共 0 台”。补注册 `LocalDate` 的 `LocalDateSerializer / LocalDateDeserializer` 后才正常——凡是新增时序字段，都要同步检查这一处配置。
+
 ---
 
 ## 五、环境配置与运行指南
@@ -291,9 +353,9 @@ clients.values().forEach(client -> {
 mysql -uroot -p < sql/adap_mysql.sql
 ```
 
-脚本会创建 `adap` 库、5 张表与索引，并写入 2 个账号（密码为占位符 `{init}`，由 `DataInitializer` 首次启动时替换为 `123456` 的 BCrypt 值，避免在 SQL 里硬编码哈希）与 3 台演示车辆。
+脚本会创建 `adap` 库、7 张表与索引，并写入 2 个账号（密码为占位符 `{init}`，由 `DataInitializer` 首次启动时替换为 `123456` 的 BCrypt 值，避免在 SQL 里硬编码哈希）与 3 台演示车辆。
 
-该脚本已在 MySQL 9.6.0 实例上实际导入验证：执行完成后 `show tables` 可见 `sys_user`、`vehicle`、`detection_task`、`detection_object`、`warning_record` 五张表。**注意脚本开头是 `DROP DATABASE IF EXISTS adap`，重复执行会清空已有数据。**
+该脚本已在 MySQL 9.6.0 实例上实际导入验证：执行完成后 `show tables` 可见 `sys_user`、`vehicle`、`detection_task`、`detection_object`、`detection_frame`、`warning_record`、`device` 七张表，并带 3 台车辆、4 台设备的初始数据。**注意脚本开头是 `DROP DATABASE IF EXISTS adap`，重复执行会清空已有数据。**
 
 `application.yml` 中的连接串与账号（`root / 123456`）需按本机实际配置修改，改完即可正常启动；本项目源码包内的配置就是本机实测通过的那一份。
 
@@ -357,6 +419,9 @@ npm run dev        # http://localhost:5173
 | 距离明显偏大/偏小 | `app.camera` 的 `height-m`、`focal-px`、`horizon-ratio` 是按记录仪视角标的，换成别的机位需重新标定 |
 | 登录 401 后一直跳登录页 | Token 过期（默认 12 小时）或 `app.jwt-secret` 变更 |
 | 端口被占用 | `lsof -ti:8080 \| xargs kill`，改 `server.port` 亦可 |
+| 上传视频报 `ERR_CONNECTION_RESET` | 超出 multipart 限制。`application.yml` 已放宽到 `max-file-size: 200MB`、`max-request-size: 210MB`，并把 `server.tomcat.max-swallow-size` 设为 `-1`（不吞掉超限请求体，前端才能收到明确的错误响应而不是连接被重置） |
+| 视频上传成功但提示“无法解码” | 浏览器能播不代表 OpenCV 能解。`cv2.VideoCapture` 依赖 FFmpeg，建议用 H.264 编码的 mp4；部分手机拍摄的 H.265 或 MOV 变体需要先转码 |
+| 设备管理显示“共 0 台” | 早期版本 `JacksonConfig` 只注册了 `LocalDateTime`，`LocalDate` 字段序列化失败导致接口 500。当前代码已同时注册 `LocalDate`，若自行改动过该配置需重新补齐 |
 
 ---
 
@@ -436,6 +501,36 @@ npm run dev        # http://localhost:5173
 
 仅管理员可见：新增账号、重置密码、启停用；停用后立即无法登录（拦截器每次校验用户状态）。
 
+### 6.13 检测中心 · 视频抽帧检测（上传前）
+
+![视频检测上传前](docs/screenshots/13-视频检测-上传前.png)
+
+顶部“图片检测 / 视频抽帧检测”双模式切换。视频模式下上传区显示所选视频的首帧预览，右侧可设置关联车辆、本车速度、抽帧间隔（0.5 / 1 / 2 秒）与最大帧数（4 / 8 / 12），下方说明抽帧与耗时的关系。
+
+### 6.14 检测中心 · 视频检测结果
+
+![视频检测结果](docs/screenshots/14-视频检测结果.png)
+
+35.7 秒的行车视频按 1 秒间隔抽出 12 帧。上方给出视频时长、抽帧数、最危险时刻（30.0s）与最高风险等级；中部是风险时间轴（前 7 秒画面空旷得 0 分，进入跟车段后连续高于 85 分，中段短暂回落后再冲高，最高点被红标标出）；下方是最危险帧的画面与叠加检测框，以及对应的目标明细与预警。底部检测记录的“类型”列区分图片与视频。
+
+### 6.15 视频任务详情
+
+![视频检测详情](docs/screenshots/15-视频检测详情.png)
+
+视频任务的详情页在图片版的基础上增加“素材类型 / 视频时长 / 抽帧·最危险帧”三项信息，并把风险时间轴作为独立卡片展示；主画面标注为“画面取自视频第 30.0 秒”，下方目标明细与右侧预警都对应这一帧，两处口径一致。
+
+### 6.16 设备管理
+
+![设备管理](docs/screenshots/16-设备管理.png)
+
+设备台账：编号、名称、类型（摄像头 / 车载终端 / 毫米波雷达）、绑定车辆车牌、在线状态、安装日期与备注，支持关键词与类型/状态筛选、分页，右上角为“新增设备”。
+
+### 6.17 设备新增弹窗
+
+![设备新增弹窗](docs/screenshots/17-设备新增弹窗.png)
+
+弹窗内为必填项标注红星（编号、名称、类型），设备编号在提交前先做唯一性校验，重复时在字段下方红字提示；安装日期用日期选择器，绑定车辆可从已有车辆中选择“暂不绑定”。
+
 ---
 
 ## 附录 A：接口清单
@@ -445,6 +540,7 @@ npm run dev        # http://localhost:5173
 | POST | `/api/auth/login` | 登录，返回 Token 与用户信息 |
 | GET | `/api/auth/me` | 当前登录用户 |
 | POST | `/api/detection/upload` | 上传图片并执行检测（multipart：file、vehicleId、ownSpeed） |
+| POST | `/api/detection/video` | 上传视频抽帧检测（multipart：file、vehicleId、ownSpeed、frames、interval） |
 | GET | `/api/detection/tasks` | 检测任务分页（关键词、状态、风险等级、日期） |
 | GET | `/api/detection/tasks/{id}` | 任务详情（含目标明细与预警） |
 | GET | `/api/detection/health` | 检测服务可用性 |
@@ -452,6 +548,7 @@ npm run dev        # http://localhost:5173
 | POST | `/api/warnings/{id}/handle` | 处置预警 |
 | GET/POST/PUT/DELETE | `/api/vehicles` | 车辆档案增删改查 |
 | GET | `/api/vehicles/all` | 下拉用车辆列表 |
+| GET/POST/PUT/DELETE | `/api/devices` | 设备台账增删改查（删除仅 ADMIN） |
 | GET | `/api/stats/dashboard` | 工作台指标 |
 | GET | `/api/stats/report?days=7` | 报表数据 |
 | GET/POST | `/api/users` | 用户列表与新增（管理员） |
@@ -479,3 +576,4 @@ npm run dev        # http://localhost:5173
 8. 演示数据脚本与联调修复
 9. 实时预警通道（WebSocket 后端 + 监控页 + 顶部提示）
 10. 文档与运行截图
+11. 视频抽帧检测（检测服务 `/api/detect-video`、逐帧判定与时间轴）与设备管理模块
