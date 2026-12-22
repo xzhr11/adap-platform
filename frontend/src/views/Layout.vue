@@ -26,7 +26,6 @@
             <div class="service-sub">{{ service.online ? (service.model || 'YOLOv8') + ' · ' + (service.device || 'cpu') : '请启动 detect-service' }}</div>
           </div>
         </div>
-        <div class="version">课程设计 · v1.0</div>
       </div>
     </aside>
 
@@ -209,7 +208,6 @@ function logout() {
 .dot-off { background: var(--high); }
 .service-title { font-size: 12px; color: var(--text-2); }
 .service-sub { font-size: 11px; color: var(--text-3); margin-top: 1px; }
-.version { margin-top: 10px; font-size: 11px; color: var(--text-3); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar {

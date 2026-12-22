@@ -84,7 +84,6 @@
                 <th>车辆</th>
                 <th class="num">目标数</th>
                 <th>风险</th>
-                <th class="num">耗时</th>
                 <th></th>
               </tr>
             </thead>
@@ -96,11 +95,10 @@
                     <span class="file-name">{{ task.sourceName }}</span>
                   </div>
                 </td>
-                <td>{{ task.plateNo || '未关联' }}</td>
+                <td class="nowrap">{{ task.plateNo || '未关联' }}</td>
                 <td class="num">{{ task.objectCount }}</td>
                 <td><LevelTag :level="task.riskLevel" /></td>
-                <td class="num">{{ task.costMs }}ms</td>
-                <td class="right">
+                <td class="right nowrap">
                   <router-link :to="{ name: 'taskDetail', params: { id: task.id } }" class="link-sm">详情</router-link>
                 </td>
               </tr>
@@ -248,7 +246,8 @@ onMounted(() => {
 .kpi-value.danger { color: var(--high); }
 .link-sm { font-size: 12.5px; }
 .right { text-align: right; }
-.file-cell { display: flex; align-items: center; gap: 8px; max-width: 220px; }
+.file-cell { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 240px; }
+.nowrap { white-space: nowrap; }
 .file-cell img { width: 36px; height: 26px; object-fit: cover; border-radius: 3px; border: 1px solid var(--border); }
 .file-name {
   overflow: hidden;

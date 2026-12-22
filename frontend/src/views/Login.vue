@@ -2,18 +2,11 @@
   <div class="login-page">
     <section class="intro">
       <div class="intro-inner">
-        <div class="intro-tag">智能系统开发 · 期末作品</div>
         <h1 class="intro-title">电动车辅助驾驶<br />感知与预警平台</h1>
         <p class="intro-desc">
           面向园区电动车的前方目标感知系统：上传车载视角图片，由 YOLOv8 识别车辆、行人、非机动车与交通设施，
           结合单目测距与碰撞时间规则输出分级预警，并留存可追溯的检测与处置记录。
         </p>
-        <ul class="intro-list">
-          <li><span>01</span>前端目标检测：车辆 / 行人 / 非机动车 / 信号灯</li>
-          <li><span>02</span>风险判定：单目测距 + TTC 碰撞时间分级</li>
-          <li><span>03</span>业务闭环：检测记录 → 预警 → 处置 → 统计</li>
-        </ul>
-        <div class="intro-foot">Spring Boot · MyBatis · MySQL · Vue 3 · YOLOv8</div>
       </div>
     </section>
 
@@ -107,16 +100,8 @@ async function submit() {
   padding: 56px 64px;
 }
 .intro-inner { max-width: 520px; }
-.intro-tag {
-  display: inline-block;
-  padding: 3px 9px;
-  border: 1px solid rgba(234, 241, 240, 0.32);
-  border-radius: 3px;
-  font-size: 12px;
-  letter-spacing: 0.4px;
-}
 .intro-title {
-  margin-top: 22px;
+  margin-top: 0;
   font-size: 34px;
   line-height: 1.35;
   font-weight: 600;
@@ -127,27 +112,6 @@ async function submit() {
   font-size: 14px;
   line-height: 1.85;
   color: rgba(234, 241, 240, 0.82);
-}
-.intro-list { list-style: none; padding: 0; margin: 28px 0 0; }
-.intro-list li {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  font-size: 13.5px;
-  color: rgba(234, 241, 240, 0.9);
-  padding: 9px 0;
-  border-bottom: 1px solid rgba(234, 241, 240, 0.12);
-}
-.intro-list span {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: rgba(234, 241, 240, 0.55);
-}
-.intro-foot {
-  margin-top: 30px;
-  font-size: 12px;
-  color: rgba(234, 241, 240, 0.55);
-  letter-spacing: 0.3px;
 }
 
 .form-side {
