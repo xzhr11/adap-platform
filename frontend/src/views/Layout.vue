@@ -14,6 +14,7 @@
                      active-class="active">
           <span class="nav-icon" v-html="item.icon"></span>
           <span>{{ item.label }}</span>
+          <span v-if="item.name === 'monitor' && realtimeState.unread" class="nav-dot">{{ realtimeState.unread > 99 ? '99+' : realtimeState.unread }}</span>
         </router-link>
       </nav>
 
@@ -53,7 +54,8 @@ import { computed, onBeforeUnmount, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { detectionApi } from '../api'
 import { clearToken, getUser } from '../api/request'
-import { toastSuccess } from '../utils/toast'
+import { toast, toastSuccess } from '../utils/toast'
+import { connectRealtime, disconnectRealtime, markAlertsRead, onAlert, realtimeState } from '../utils/realtime'
 
 const route = useRoute()
 const router = useRouter()
@@ -66,6 +68,7 @@ const icon = {
   detect: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l4-4 3 3 3-4 5 5"/><circle cx="9" cy="9.5" r="1.2"/></svg>',
   warnings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none"/></svg>',
   vehicles: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16v-4l2-4h12l2 4v4"/><path d="M4 16h16"/><circle cx="7.5" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/></svg>',
+  monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12h4l2.5-6 3 12 2.5-6H22"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.9-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 5.5a3 3 0 010 5.6"/><path d="M17.5 14.6c2 .6 3.2 2 3.6 4.4"/></svg>'
 }
@@ -73,6 +76,7 @@ const icon = {
 const menus = computed(() => {
   const list = [
     { name: 'dashboard', label: '工作台', icon: icon.dashboard },
+    { name: 'monitor', label: '实时监控', icon: icon.monitor },
     { name: 'detect', label: '检测中心', icon: icon.detect },
     { name: 'warnings', label: '预警管理', icon: icon.warnings },
     { name: 'vehicles', label: '车辆档案', icon: icon.vehicles },
@@ -98,15 +102,32 @@ async function loadService() {
 }
 
 let timer = null
+let unsubscribeAlert = null
+
+const levelText = { HIGH: '高风险', MEDIUM: '中风险', LOW: '低风险' }
 
 onMounted(() => {
   loadService()
   timer = setInterval(loadService, 30000)
+
+  // 建立实时预警通道，连接状态与预警都会在页面顶部提示
+  connectRealtime()
+  unsubscribeAlert = onAlert((alert) => {
+    if (route.name === 'monitor') {
+      markAlertsRead()
+    }
+    toast(`【${levelText[alert.level] || '预警'}】${alert.title}　${alert.detail || ''}`, 'alert')
+  })
 })
 
-onBeforeUnmount(() => timer && clearInterval(timer))
+onBeforeUnmount(() => {
+  timer && clearInterval(timer)
+  unsubscribeAlert && unsubscribeAlert()
+  disconnectRealtime()
+})
 
 function logout() {
+  disconnectRealtime()
   clearToken()
   toastSuccess('已退出登录')
   router.push({ name: 'login' })
@@ -163,6 +184,18 @@ function logout() {
   background: var(--primary-soft);
   color: var(--primary-dark);
   font-weight: 600;
+}
+.nav-dot {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--high);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
 }
 .nav-icon { width: 17px; height: 17px; display: inline-flex; }
 .nav-icon :deep(svg) { width: 100%; height: 100%; }

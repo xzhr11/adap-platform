@@ -14,6 +14,7 @@ const routes = [
     redirect: '/dashboard',
     children: [
       { path: 'dashboard', name: 'dashboard', component: () => import('../views/Dashboard.vue'), meta: { title: '工作台' } },
+      { path: 'monitor', name: 'monitor', component: () => import('../views/Monitor.vue'), meta: { title: '实时监控' } },
       { path: 'detect', name: 'detect', component: () => import('../views/Detect.vue'), meta: { title: '检测中心' } },
       { path: 'tasks/:id', name: 'taskDetail', component: () => import('../views/TaskDetail.vue'), meta: { title: '检测详情' } },
       { path: 'warnings', name: 'warnings', component: () => import('../views/Warnings.vue'), meta: { title: '预警管理' } },

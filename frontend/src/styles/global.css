@@ -377,6 +377,16 @@ table.data td.num { font-variant-numeric: tabular-nums; }
 }
 .toast-error { border-color: #f0d7d7; color: var(--high); background: #fffafa; }
 .toast-success { border-color: #d2e8dc; color: var(--ok); background: #fbfefc; }
+.toast-alert {
+  min-width: 300px;
+  border-color: #f0e2c6;
+  border-left: 3px solid var(--medium);
+  color: #4a3a1c;
+  background: #fffdf7;
+  cursor: pointer;
+}
+.toast-alert .toast-level { font-weight: 600; margin-right: 6px; }
+.toast-alert .toast-detail { display: block; margin-top: 2px; color: #7a6a4c; font-size: 12px; }
 
 /* ---------- 滚动条 ---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }

@@ -2,7 +2,7 @@
   <router-view />
   <div class="toast-wrap">
     <div v-for="item in toastState.list" :key="item.id"
-         class="toast" :class="item.type === 'success' ? 'toast-success' : 'toast-error'">
+         class="toast" :class="'toast-' + (item.type || 'error')">
       {{ item.message }}
     </div>
   </div>
