@@ -1,7 +1,7 @@
 -- H2 演示数据：密码占位符 {init} 会由 DataInitializer 替换为 123456 的 BCrypt 密文
 INSERT INTO sys_user (username, password, real_name, role, status)
 VALUES ('admin', '{init}', '系统管理员', 'ADMIN', 1),
-       ('operator', '{init}', '巡检员', 'USER', 1);
+       ('a', '{init}', 'X', 'USER', 1);
 
 INSERT INTO vehicle (plate_no, model, driver_name, status, remark)
 VALUES ('豫A·D12345', '电动巡逻车 A2', '张工', 1, '园区东区日常巡检'),

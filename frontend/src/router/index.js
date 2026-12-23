@@ -29,7 +29,7 @@ const routes = [
       { path: 'devices', name: 'devices', component: () => import('../views/Devices.vue'), meta: { title: '设备管理' } },
       { path: 'stats', name: 'stats', component: () => import('../views/Stats.vue'), meta: { title: '统计报表' } },
       { path: 'users', name: 'users', component: () => import('../views/Users.vue'), meta: { title: '用户管理', admin: true } },
-      { path: 'profile', name: 'profile', component: () => import('../views/Profile.vue'), meta: { title: '我的' } }
+      { path: 'profile', name: 'profile', component: () => import('../views/Profile.vue'), meta: { title: '我的', userOnly: true } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
@@ -55,6 +55,10 @@ router.beforeEach((to) => {
   }
   const user = getUser()
   if (to.meta.admin && user && user.role !== 'ADMIN') {
+    return { name: 'dashboard' }
+  }
+  // 「我的」是普通用户的自助页面（改密码、本人设备），管理员不需要，直接回工作台
+  if (to.meta.userOnly && user && user.role === 'ADMIN') {
     return { name: 'dashboard' }
   }
   return true

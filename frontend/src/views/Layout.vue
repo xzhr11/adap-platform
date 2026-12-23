@@ -74,13 +74,16 @@ const menus = computed(() => {
     { name: 'detect', label: '检测中心', icon: icon.detect },
     { name: 'warnings', label: '预警管理', icon: icon.warnings },
     { name: 'devices', label: '设备管理', icon: icon.devices },
-    { name: 'stats', label: '统计报表', icon: icon.stats },
-    { name: 'profile', label: '我的', icon: icon.profile }
+    { name: 'stats', label: '统计报表', icon: icon.stats }
   ]
-  // 车辆档案与用户管理属于管理员功能，操作员不显示入口
+  // 「我的」只属于普通用户：管理员在用户管理里改别人的密码，不需要个人中心
+  if (user?.role !== 'ADMIN') {
+    list.push({ name: 'profile', label: '我的', icon: icon.profile })
+  }
+  // 车辆档案与用户管理属于管理员功能，普通用户不显示入口
   if (user?.role === 'ADMIN') {
     list.splice(4, 0, { name: 'vehicles', label: '车辆档案', icon: icon.vehicles })
-    list.splice(list.length - 1, 0, { name: 'users', label: '用户管理', icon: icon.users })
+    list.push({ name: 'users', label: '用户管理', icon: icon.users })
   }
   return list
 })

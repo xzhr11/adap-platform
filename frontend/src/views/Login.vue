@@ -59,7 +59,7 @@
             <span class="demo-role">管理员，可管理用户、车辆与设备</span>
           </div>
           <div class="demo-row">
-            <span class="mono">operator / 123456</span>
+            <span class="mono">a / 123456</span>
             <span class="demo-role">普通用户，仅可查看自己的检测数据</span>
           </div>
         </div>

@@ -27,7 +27,7 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         initAccount("admin", "系统管理员", "ADMIN");
-        initAccount("operator", "巡检员", "USER");
+        initAccount("a", "X", "USER");
     }
 
     private void initAccount(String username, String realName, String role) {
