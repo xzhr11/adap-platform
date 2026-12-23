@@ -4,10 +4,8 @@
       <div class="bar-top">
         <div class="brand">
           <div class="brand-mark">AD</div>
-          <div class="brand-text">
-            <div class="brand-title">辅助驾驶感知平台</div>
-            <div class="brand-sub">电动车 · 目标感知与碰撞预警</div>
-          </div>
+          <div class="brand-title">辅助驾驶感知平台</div>
+          <span class="brand-sub">电动车 · 目标感知与碰撞预警</span>
         </div>
         <span class="bar-sep"></span>
         <div class="crumb">{{ currentTitle }}</div>
@@ -158,7 +156,7 @@ function logout() {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   flex: none;
 }
 .brand-mark {
@@ -177,11 +175,14 @@ function logout() {
 .brand-title {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .brand-sub {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--text-3);
-  margin-top: 1px;
+  white-space: nowrap;
+  padding-left: 9px;
+  border-left: 1px solid var(--border);
 }
 .bar-sep {
   width: 1px;
@@ -228,11 +229,11 @@ function logout() {
 }
 
 .nav {
-  height: 46px;
+  height: 48px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 18px;
+  gap: 8px;
+  padding: 0 20px;
   border-top: 1px solid #f1f3f5;
   overflow-x: auto;
 }
@@ -242,9 +243,9 @@ function logout() {
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 8px;
+  height: 34px;
+  padding: 0 15px;
   border-radius: 6px;
   color: var(--text-2);
   font-size: 13px;
@@ -287,7 +288,7 @@ function logout() {
   min-height: calc(100vh - 105px);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
   .brand-sub {
     display: none;
   }
@@ -297,7 +298,7 @@ function logout() {
     padding: 0 14px;
     gap: 10px;
   }
-  .brand-text {
+  .brand-title {
     display: none;
   }
   .crumb {
