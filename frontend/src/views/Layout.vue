@@ -33,10 +33,11 @@
       <header class="topbar">
         <div class="crumb">{{ currentTitle }}</div>
         <div class="user">
-          <span class="user-name">{{ user?.realName || user?.username }}</span>
-          <span class="tag" :class="user?.role === 'ADMIN' ? 'tag-primary' : 'tag-gray'">
-            {{ user?.role === 'ADMIN' ? '管理员' : '操作员' }}
-          </span>
+          <template v-if="user?.role === 'ADMIN'">
+            <span class="user-name">{{ user?.realName || user?.username }}</span>
+            <span class="tag tag-primary">管理员</span>
+          </template>
+          <span v-else class="tag tag-gray">普通用户</span>
           <button class="btn btn-ghost btn-sm" @click="logout">退出登录</button>
         </div>
       </header>
@@ -70,6 +71,7 @@ const icon = {
   devices: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="6" width="13" height="10" rx="1.5"/><path d="M16 10.5l5-2.5v8l-5-2.5"/><path d="M7 20h6"/></svg>',
   monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12h4l2.5-6 3 12 2.5-6H22"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>',
+  profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.5 19.5c.9-3.4 3.9-5.2 7.5-5.2s6.6 1.8 7.5 5.2"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.9-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><path d="M16 5.5a3 3 0 010 5.6"/><path d="M17.5 14.6c2 .6 3.2 2 3.6 4.4"/></svg>'
 }
 
@@ -80,12 +82,13 @@ const menus = computed(() => {
     { name: 'detect', label: '检测中心', icon: icon.detect },
     { name: 'warnings', label: '预警管理', icon: icon.warnings },
     { name: 'devices', label: '设备管理', icon: icon.devices },
-    { name: 'stats', label: '统计报表', icon: icon.stats }
+    { name: 'stats', label: '统计报表', icon: icon.stats },
+    { name: 'profile', label: '我的', icon: icon.profile }
   ]
   // 车辆档案与用户管理属于管理员功能，操作员不显示入口
   if (user?.role === 'ADMIN') {
     list.splice(4, 0, { name: 'vehicles', label: '车辆档案', icon: icon.vehicles })
-    list.push({ name: 'users', label: '用户管理', icon: icon.users })
+    list.splice(list.length - 1, 0, { name: 'users', label: '用户管理', icon: icon.users })
   }
   return list
 })

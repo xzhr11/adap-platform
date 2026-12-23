@@ -2,6 +2,7 @@ package com.adap.service.impl;
 
 import com.adap.common.BizException;
 import com.adap.common.JwtUtil;
+import com.adap.common.UserContext;
 import com.adap.config.AppProperties;
 import com.adap.dto.LoginRequest;
 import com.adap.entity.User;
@@ -48,5 +49,24 @@ public class AuthServiceImpl implements AuthService {
         info.put("role", user.getRole());
         data.put("user", info);
         return data;
+    }
+
+    @Override
+    public void changePassword(String oldPassword, String newPassword) {
+        Long uid = UserContext.require().getId();
+        User user = userMapper.findById(uid);
+        if (user == null) {
+            throw new BizException(404, "用户不存在");
+        }
+        if (oldPassword == null || !passwordEncoder.matches(oldPassword, user.getPassword())) {
+            throw new BizException(400, "原密码不正确");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new BizException("新密码至少 6 位");
+        }
+        if (newPassword.equals(oldPassword)) {
+            throw new BizException("新密码不能与原密码相同");
+        }
+        userMapper.updatePassword(uid, passwordEncoder.encode(newPassword));
     }
 }

@@ -7,6 +7,7 @@ import com.adap.dto.LoginRequest;
 import com.adap.service.AuthService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +37,13 @@ public class AuthController {
     @GetMapping("/me")
     public Result<LoginUser> me() {
         return Result.ok(UserContext.require());
+    }
+
+    /** 修改本人密码 */
+    @PutMapping("/password")
+    public Result<Void> changePassword(@RequestBody Map<String, String> body) {
+        authService.changePassword(body.get("oldPassword"), body.get("newPassword"));
+        return Result.ok();
     }
 
     @PostMapping("/logout")

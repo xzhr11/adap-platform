@@ -60,7 +60,7 @@
           </div>
           <div class="demo-row">
             <span class="mono">operator / 123456</span>
-            <span class="demo-role">操作员，仅可查看自己的检测任务</span>
+            <span class="demo-role">普通用户，仅可查看自己的检测数据</span>
           </div>
         </div>
 
@@ -115,6 +115,7 @@ async function submit() {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 40px 24px;
   overflow: hidden;
   background: #10201f;
 }
@@ -147,64 +148,65 @@ async function submit() {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 1120px;
-  padding: 48px 24px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 430px;
-  gap: 64px;
-  align-items: start;
+  max-width: 700px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
 }
 
-/* 左侧文案 */
+/* 上方文案 */
 .pitch {
   color: #fff;
-  padding-top: 32px;
+  text-align: center;
   animation: rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 .kicker {
-  display: inline-block;
-  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
   letter-spacing: 1.2px;
   color: #b8d5d1;
-  border-left: 2px solid #6faea8;
-  padding-left: 9px;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
+}
+.kicker::before,
+.kicker::after {
+  content: '';
+  width: 26px;
+  height: 1px;
+  background: rgba(184, 213, 209, 0.5);
 }
 .pitch h1 {
-  font-size: 36px;
-  line-height: 1.5;
+  font-size: 30px;
+  line-height: 1.45;
   font-weight: 600;
   color: #fff;
-  max-width: 480px;
   text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
-}
-.pitch > p {
-  margin-top: 18px;
-  max-width: 440px;
-  font-size: 14px;
-  line-height: 2;
-  color: rgba(255, 255, 255, 0.82);
 }
 .pitch-points {
   list-style: none;
-  margin: 90px 0 0;
+  margin: 16px 0 0;
   padding: 0;
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 22px;
 }
 .pitch-points li {
   position: relative;
-  padding-left: 16px;
-  font-size: 13px;
+  padding-left: 13px;
+  font-size: 12.5px;
   color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
 }
 .pitch-points li::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 8px;
-  width: 6px;
-  height: 6px;
+  top: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #7fb8b2;
 }
@@ -212,6 +214,7 @@ async function submit() {
 /* 右侧卡片 */
 .login-card {
   width: 100%;
+  max-width: 430px;
   background: #fff;
   border-radius: 14px;
   padding: 30px 30px 24px;
@@ -331,17 +334,22 @@ async function submit() {
   box-shadow: 0 0 0 3px rgba(31, 111, 107, 0.1);
 }
 
-@media (max-width: 960px) {
-  .login-inner {
-    grid-template-columns: 1fr;
-    gap: 0;
-    max-width: 460px;
+@media (max-width: 720px) {
+  .login-page {
+    padding: 28px 16px;
   }
-  .pitch {
+  .login-inner {
+    max-width: 440px;
+    gap: 20px;
+  }
+  .pitch h1 {
+    font-size: 21px;
+  }
+  .pitch-points {
     display: none;
   }
   .veil {
-    background: linear-gradient(160deg, rgba(8, 26, 24, 0.86), rgba(8, 26, 24, 0.72));
+    background: linear-gradient(160deg, rgba(8, 26, 24, 0.88), rgba(8, 26, 24, 0.74));
   }
 }
 </style>

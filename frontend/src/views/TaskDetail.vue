@@ -12,7 +12,7 @@
     <div v-else-if="!task" class="card">
       <div class="empty">
         <div class="empty-title">任务不存在或无权查看</div>
-        <div>普通操作员只能查看自己提交的检测任务</div>
+        <div>普通用户只能查看自己提交的检测任务</div>
       </div>
     </div>
 

@@ -28,7 +28,8 @@ const routes = [
       { path: 'vehicles', name: 'vehicles', component: () => import('../views/Vehicles.vue'), meta: { title: '车辆档案', admin: true } },
       { path: 'devices', name: 'devices', component: () => import('../views/Devices.vue'), meta: { title: '设备管理' } },
       { path: 'stats', name: 'stats', component: () => import('../views/Stats.vue'), meta: { title: '统计报表' } },
-      { path: 'users', name: 'users', component: () => import('../views/Users.vue'), meta: { title: '用户管理', admin: true } }
+      { path: 'users', name: 'users', component: () => import('../views/Users.vue'), meta: { title: '用户管理', admin: true } },
+      { path: 'profile', name: 'profile', component: () => import('../views/Profile.vue'), meta: { title: '我的' } }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' }

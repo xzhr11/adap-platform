@@ -164,7 +164,7 @@ const user = getUser()
 const isAdmin = computed(() => user?.role === 'ADMIN')
 const owners = ref([])
 
-// 管理员可删除任意设备，操作员只能删除自己名下的设备
+// 管理员可删除任意设备，普通用户只能删除自己名下的设备
 function canDelete(d) {
   return isAdmin.value || d.userId === user?.id
 }

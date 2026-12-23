@@ -32,7 +32,7 @@
               <td>{{ u.realName || '-' }}</td>
               <td>
                 <span class="tag" :class="u.role === 'ADMIN' ? 'tag-primary' : 'tag-gray'">
-                  {{ u.role === 'ADMIN' ? '管理员' : '操作员' }}
+                  {{ u.role === 'ADMIN' ? '管理员' : '普通用户' }}
                 </span>
               </td>
               <td>
@@ -74,7 +74,7 @@
           <div class="field" style="margin-bottom: 0">
             <label class="field-label">角色</label>
             <select v-model="form.role" class="select">
-              <option value="USER">操作员（仅查看自己的任务）</option>
+              <option value="USER">普通用户（仅查看自己的数据）</option>
               <option value="ADMIN">管理员（可管理车辆与用户）</option>
             </select>
           </div>
