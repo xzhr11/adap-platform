@@ -167,7 +167,7 @@ async function submit() {
   color: #b8d5d1;
   border-left: 2px solid #6faea8;
   padding-left: 9px;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 .pitch h1 {
   font-size: 36px;
@@ -186,7 +186,7 @@ async function submit() {
 }
 .pitch-points {
   list-style: none;
-  margin: 34px 0 0;
+  margin: 54px 0 0;
   padding: 0;
   display: grid;
   gap: 10px;
