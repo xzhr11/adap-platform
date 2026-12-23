@@ -152,12 +152,13 @@ async function submit() {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 430px;
   gap: 64px;
-  align-items: center;
+  align-items: start;
 }
 
 /* 左侧文案 */
 .pitch {
   color: #fff;
+  padding-top: 32px;
   animation: rise 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
 }
 .kicker {
