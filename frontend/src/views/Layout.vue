@@ -1,11 +1,27 @@
 <template>
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">AD</div>
-        <div class="brand-text">
-          <div class="brand-title">辅助驾驶感知平台</div>
-          <div class="brand-sub">电动车 · 目标感知与碰撞预警</div>
+  <div class="app">
+    <header class="appbar">
+      <div class="bar-top">
+        <div class="brand">
+          <div class="brand-mark">AD</div>
+          <div class="brand-text">
+            <div class="brand-title">辅助驾驶感知平台</div>
+            <div class="brand-sub">电动车 · 目标感知与碰撞预警</div>
+          </div>
+        </div>
+        <span class="bar-sep"></span>
+        <div class="crumb">{{ currentTitle }}</div>
+        <div class="user">
+          <div class="service" :title="service.online ? (service.model + ' · ' + service.device) : '请启动 detect-service'">
+            <span class="dot" :class="service.online ? 'dot-on' : 'dot-off'"></span>
+            <span>{{ service.online ? '检测服务在线' : '检测服务离线' }}</span>
+          </div>
+          <template v-if="user?.role === 'ADMIN'">
+            <span class="user-name">{{ user?.realName || user?.username }}</span>
+            <span class="tag tag-primary">管理员</span>
+          </template>
+          <span v-else class="tag tag-gray">普通用户</span>
+          <button class="btn btn-ghost btn-sm" @click="logout">退出登录</button>
         </div>
       </div>
 
@@ -17,35 +33,11 @@
           <span v-if="item.name === 'monitor' && realtimeState.unread" class="nav-dot">{{ realtimeState.unread > 99 ? '99+' : realtimeState.unread }}</span>
         </router-link>
       </nav>
+    </header>
 
-      <div class="side-foot">
-        <div class="service">
-          <span class="dot" :class="service.online ? 'dot-on' : 'dot-off'"></span>
-          <div>
-            <div class="service-title">检测服务{{ service.online ? '已连接' : '未连接' }}</div>
-            <div class="service-sub">{{ service.online ? (service.model || 'YOLOv8') + ' · ' + (service.device || 'cpu') : '请启动 detect-service' }}</div>
-          </div>
-        </div>
-      </div>
-    </aside>
-
-    <div class="main">
-      <header class="topbar">
-        <div class="crumb">{{ currentTitle }}</div>
-        <div class="user">
-          <template v-if="user?.role === 'ADMIN'">
-            <span class="user-name">{{ user?.realName || user?.username }}</span>
-            <span class="tag tag-primary">管理员</span>
-          </template>
-          <span v-else class="tag tag-gray">普通用户</span>
-          <button class="btn btn-ghost btn-sm" @click="logout">退出登录</button>
-        </div>
-      </header>
-
-      <main class="content">
-        <router-view />
-      </main>
-    </div>
+    <main class="content">
+      <router-view />
+    </main>
   </div>
 </template>
 
@@ -140,94 +132,176 @@ function logout() {
 </script>
 
 <style scoped>
-.layout { display: flex; min-height: 100vh; }
+.app {
+  min-height: 100vh;
+  background: var(--bg);
+}
 
-.sidebar {
-  width: 216px;
-  flex: 0 0 216px;
-  background: #fff;
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
+/* 顶部导航条：品牌 + 页面标题 + 服务状态与账号，菜单横排在第二行 */
+.appbar {
   position: sticky;
   top: 0;
-  height: 100vh;
+  z-index: 30;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.bar-top {
+  height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 24px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 18px 16px;
-  border-bottom: 1px solid var(--border);
+  flex: none;
 }
 .brand-mark {
-  width: 34px; height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 6px;
   background: var(--primary);
   color: #fff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  display: flex; align-items: center; justify-content: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   letter-spacing: 0.5px;
 }
-.brand-title { font-size: 14px; font-weight: 600; }
-.brand-sub { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.brand-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+.bar-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+  flex: none;
+}
+.crumb {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text);
+  margin-right: auto;
+  white-space: nowrap;
+}
+.user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.user-name {
+  font-size: 13px;
+}
+.service {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-3);
+  cursor: default;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 7px;
+}
+.dot-on {
+  background: var(--ok);
+}
+.dot-off {
+  background: var(--high);
+}
 
-.nav { padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+.nav {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 18px;
+  border-top: 1px solid #f1f3f5;
+  overflow-x: auto;
+}
+.nav::-webkit-scrollbar {
+  height: 0;
+}
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 38px;
-  padding: 0 10px;
-  border-radius: var(--radius);
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
   color: var(--text-2);
   font-size: 13px;
+  white-space: nowrap;
+  flex: none;
 }
-.nav-item:hover { background: #f4f6f7; color: var(--text); }
+.nav-item:hover {
+  background: #f4f6f7;
+  color: var(--text);
+}
 .nav-item.active {
   background: var(--primary-soft);
   color: var(--primary-dark);
   font-weight: 600;
 }
+.nav-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  flex: none;
+}
+.nav-icon :deep(svg) {
+  width: 100%;
+  height: 100%;
+}
 .nav-dot {
-  margin-left: auto;
-  min-width: 18px;
-  height: 18px;
+  margin-left: 2px;
+  min-width: 17px;
+  height: 17px;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--high);
   color: #fff;
   font-size: 11px;
-  line-height: 18px;
+  line-height: 17px;
   text-align: center;
 }
-.nav-icon { width: 17px; height: 17px; display: inline-flex; }
-.nav-icon :deep(svg) { width: 100%; height: 100%; }
 
-.side-foot { margin-top: auto; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
-.service { display: flex; gap: 8px; align-items: flex-start; }
-.dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 7px; flex: 0 0 7px; }
-.dot-on { background: var(--ok); }
-.dot-off { background: var(--high); }
-.service-title { font-size: 12px; color: var(--text-2); }
-.service-sub { font-size: 11px; color: var(--text-3); margin-top: 1px; }
-
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.topbar {
-  height: 60px;
-  background: #fff;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  position: sticky;
-  top: 0;
-  z-index: 20;
+.content {
+  min-height: calc(100vh - 105px);
 }
-.crumb { font-size: 19px; font-weight: 600; letter-spacing: 0.3px; color: var(--text); }
-.user { display: flex; align-items: center; gap: 10px; }
-.user-name { font-size: 13px; }
-.content { flex: 1; }
+
+@media (max-width: 1024px) {
+  .brand-sub {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .bar-top {
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .brand-text {
+    display: none;
+  }
+  .crumb {
+    font-size: 16px;
+  }
+  .service span:last-child {
+    display: none;
+  }
+}
 </style>

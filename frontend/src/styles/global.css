@@ -359,7 +359,7 @@ table.data td.num { font-variant-numeric: tabular-nums; }
 /* ---------- 提示 ---------- */
 .toast-wrap {
   position: fixed;
-  top: 18px;
+  top: 116px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
