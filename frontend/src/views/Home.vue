@@ -44,7 +44,6 @@
                 :aria-label="'第' + (i + 1) + '张'" @click="go(i)"></button>
       </div>
 
-      <div class="scroll-hint"><span>向下滚动</span><i></i></div>
     </section>
 
     <!-- 系统简介 + 三项指标 -->
@@ -53,9 +52,9 @@
         <div class="intro-text">
           <h2>让一辆普通电动车，长出一双会看的眼睛</h2>
           <p>
-            校园和园区里的电动车跑得不快，可前方随时会出现慢行的行人、突然停下的三轮车、
-            并排骑行的外卖车。多数时候不是不想躲，而是没看见。这个系统做的就是补上“看见”这一环：
-            把前方的距离和风险算出来，在还来得及的时候提醒一句，并把每次提醒记下来。
+            日常生活中，不论是市区、郊外还是校园里的电动车，速度都不算快，可前方随时会出现慢行的行人、
+            突然停下的三轮车、并排骑行的外卖车。多数时候不是不想躲，而是没看见。这个系统做的
+            就是补上“看见”这一环：把前方的距离和风险算出来，在还来得及的时候提醒一句，并把每次提醒记下来。
           </p>
         </div>
         <div class="intro-metrics">
@@ -506,35 +505,6 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: #fff;
 }
-.scroll-hint {
-  position: absolute;
-  right: 32px;
-  bottom: 26px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.8);
-}
-.scroll-hint i {
-  display: block;
-  width: 1px;
-  height: 22px;
-  background: rgba(255, 255, 255, 0.6);
-  animation: hint-move 1.8s ease-in-out infinite;
-}
-@keyframes hint-move {
-  0%,
-  100% {
-    transform: translateY(-3px);
-    opacity: 0.5;
-  }
-  50% {
-    transform: translateY(3px);
-    opacity: 1;
-  }
-}
-
 /* ---------- 通用区块 ---------- */
 .wrap {
   max-width: 1200px;
@@ -858,9 +828,6 @@ onBeforeUnmount(() => {
     font-size: 13px;
   }
   .arrow {
-    display: none;
-  }
-  .scroll-hint {
     display: none;
   }
   .section,
