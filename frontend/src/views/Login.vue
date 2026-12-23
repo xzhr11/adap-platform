@@ -9,10 +9,6 @@
       <div class="pitch">
         <div class="kicker">电动车 · 前视感知与碰撞预警</div>
         <h1>登录之后，<br />前方那一秒才真正开始被看见</h1>
-        <p>
-          上传一段车载视角的画面，系统会把前方目标的距离、碰撞时间和风险等级一并算出来，
-          该提醒的提醒，该记录的一条不落。
-        </p>
         <ul class="pitch-points">
           <li>八类道路目标，识别、测距、分级一次完成</li>
           <li>预警按等级合并推送，不刷屏</li>
@@ -190,7 +186,7 @@ async function submit() {
 }
 .pitch-points {
   list-style: none;
-  margin: 26px 0 0;
+  margin: 34px 0 0;
   padding: 0;
   display: grid;
   gap: 10px;
