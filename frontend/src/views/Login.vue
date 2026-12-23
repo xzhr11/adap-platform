@@ -187,7 +187,7 @@ async function submit() {
 }
 .pitch-points {
   list-style: none;
-  margin: 54px 0 0;
+  margin: 90px 0 0;
   padding: 0;
   display: grid;
   gap: 10px;
