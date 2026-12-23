@@ -47,6 +47,7 @@
         </div>
       </div>
 
+      <router-link class="back-home" to="/home">返回首页</router-link>
     </div>
   </div>
 </template>
@@ -132,7 +133,7 @@ async function submit() {
   letter-spacing: 0.5px;
 }
 .brand-text { min-width: 0; }
-.brand-title { font-size: 14.5px; font-weight: 600; color: var(--text-1); }
+.brand-title { font-size: 14.5px; font-weight: 600; color: var(--text); }
 .brand-sub { margin-top: 3px; font-size: 12px; color: var(--text-3); }
 
 .form-head { margin: 22px 0 18px; }
@@ -162,6 +163,15 @@ async function submit() {
   gap: 2px;
   padding: 4px 0;
 }
-.demo-row .mono { font-size: 12.5px; color: var(--text-1); }
+.demo-row .mono { font-size: 12.5px; color: var(--text); }
 .demo-role { font-size: 11.5px; color: var(--text-3); }
+.back-home {
+  display: block;
+  margin-top: 14px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-3);
+  text-decoration: none;
+}
+.back-home:hover { color: var(--primary); }
 </style>

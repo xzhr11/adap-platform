@@ -3,6 +3,13 @@ import { getToken, getUser } from '../api/request'
 
 const routes = [
   {
+    // 对外首页：未登录时唯一可见的页面，右上角提供登录入口
+    path: '/home',
+    name: 'home',
+    component: () => import('../views/Home.vue'),
+    meta: { public: true, title: '首页' }
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('../views/Login.vue'),
@@ -33,11 +40,17 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  const token = getToken()
+  // 已登录时不再停留在首页与登录页，直接进入系统
+  if (to.meta.public && token && (to.name === 'home' || to.name === 'login')) {
+    return { name: 'dashboard' }
+  }
   if (to.meta.public) {
     return true
   }
-  if (!getToken()) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+  // 未登录：先回到首页，从首页右上角登录，避免直接落到登录表单
+  if (!token) {
+    return { name: 'home' }
   }
   const user = getUser()
   if (to.meta.admin && user && user.role !== 'ADMIN') {
