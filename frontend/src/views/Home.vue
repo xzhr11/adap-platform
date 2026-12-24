@@ -15,6 +15,7 @@
           <a href="#intro">系统简介</a>
           <a href="#scenes">运行场景</a>
           <a href="#feature">核心功能</a>
+          <a href="#ai">智能能力</a>
           <a href="#flow">业务流程</a>
         </nav>
 
@@ -123,6 +124,30 @@
             <ul>
               <li v-for="p in f.points" :key="p">{{ p }}</li>
             </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 智能能力：大模型 API 接入 -->
+    <section class="section ai-sec" id="ai">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="ai-badge"><span class="ai-dot"></span>已接入大模型 API · 智谱 GLM-4.5-Flash</div>
+          <h2>规则负责定级，模型负责把话说清</h2>
+          <p>
+            距离与风险等级仍由写死的阈值判定，模型不参与定级。它只做四件规则做不好的事：把一条预警翻译成能直接执行的动作、把一句日常问法拆成一次数据库查询、按当前账号的状态给跟进提示、把最近三周的趋势往后推七天。每次调用都在界面上标出用的是哪个模型；模型限流或没有 Key 时自动退回规则模板，页面不会空着。
+          </p>
+        </div>
+
+        <div class="ai-list">
+          <article v-for="(a, i) in aiItems" :key="a.title" class="ai-item reveal" :style="{ '--i': i }">
+            <div class="ai-item-head">
+              <span class="ai-no">{{ a.no }}</span>
+              <h3>{{ a.title }}</h3>
+            </div>
+            <p>{{ a.desc }}</p>
+            <div class="ai-where">{{ a.where }}</div>
           </article>
         </div>
       </div>
@@ -252,6 +277,34 @@ const features = [
     title: '从预警到处置，再到报表',
     desc: '预警可以标记处置并填写说明，处置结果随任务、类别、等级一起进入报表。图表全部来自数据库聚合，没有写死的假数据。',
     points: ['按 7 天、30 天、90 天切换统计区间', '管理员看全平台，普通用户只看本人任务', '设备台账记下每条数据由哪台设备采集'],
+  },
+]
+
+/* ---------- 智能能力 ---------- */
+const aiItems = [
+  {
+    no: '01',
+    title: '把预警翻译成能直接做的三件事',
+    desc: '打开一条预警点「生成建议」，模型读这条预警的类型、等级、判据、触发目标与本车距离，给出三条可执行动作——减速到多少、要不要保持车道、要不要准备刹车。结论写进这条预警，下次打开还在，处置时一键填入。',
+    where: '出现在：预警处置弹窗',
+  },
+  {
+    no: '02',
+    title: '用日常说法问一句，数字从库里取',
+    desc: '「最近 7 天哪种预警最多」「近 30 天处置率多少」这样问就行。模型只负责把问题拆成一个指标加一个时间范围，真正的统计全部交给数据库，回答下方同时列出这次用到的数据依据，避免模型编数字。',
+    where: '出现在：工作台 · 自然语言问数',
+  },
+  {
+    no: '03',
+    title: '按这个账号的状态给跟进提示',
+    desc: '还有多少条预警没处置、最近一次检测的是哪台车、近一个月哪类目标最容易触发预警——三条提示跟着账号的数据走，每条都能点进去；管理员看到的是管理视角，普通用户看到的是本人视角。',
+    where: '出现在：工作台 · 个性化建议',
+  },
+  {
+    no: '04',
+    title: '把预警量的走势往后推七天',
+    desc: '取最近三周的每日预警数拟合趋势，外推未来七天，并用残差算出 95% 的区间上下界。数值来自数据库真实聚合，用来判断接下来要不要加人巡检，而不是画一条好看的线。',
+    where: '出现在：统计报表 · 预警量走势预测',
   },
 ]
 
@@ -642,6 +695,71 @@ onBeforeUnmount(() => {
 }
 
 /* ---------- 核心功能 ---------- */
+/* 智能能力 */
+.ai-sec {
+  background: linear-gradient(180deg, rgba(31, 111, 107, 0.07), rgba(31, 111, 107, 0.015));
+  border-top: 1px solid rgba(31, 111, 107, 0.16);
+  border-bottom: 1px solid rgba(31, 111, 107, 0.16);
+}
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 14px;
+  margin-bottom: 16px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgba(31, 111, 107, 0.3);
+  color: var(--primary);
+  font-size: 12.5px;
+}
+.ai-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.ai-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+.ai-item {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 22px 24px 18px;
+}
+.ai-item-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ai-no {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  letter-spacing: 0.5px;
+}
+.ai-item h3 {
+  font-size: 16.5px;
+  line-height: 1.45;
+}
+.ai-item p {
+  font-size: 13.5px;
+  color: var(--text-2);
+  line-height: 1.85;
+}
+.ai-where {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+  color: #8a949e;
+}
+
 .feature-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -812,6 +930,11 @@ onBeforeUnmount(() => {
   }
   .flow {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .ai-list {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 720px) {

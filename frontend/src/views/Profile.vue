@@ -9,9 +9,6 @@
           <span class="tag" :class="isAdmin ? 'tag-primary' : 'tag-gray'">{{ roleText }}</span>
         </div>
         <div class="id-sub">账号 {{ user?.username }}</div>
-        <div class="id-sub">
-          {{ isAdmin ? '可以查看全平台的检测、预警与设备' : '只看得到自己提交的检测、自己任务产生的预警、自己名下的设备' }}
-        </div>
       </div>
       <button class="btn" @click="logout">退出登录</button>
     </div>
@@ -228,7 +225,7 @@
     <div v-else class="two-col">
       <div class="card">
         <div class="card-head">
-          <div class="card-title">这个账号能看到什么</div>
+          <div class="card-title">账号内容</div>
         </div>
         <div class="card-body">
           <ul class="scope-list">
@@ -260,7 +257,7 @@
           <ul class="scope-list">
             <li>
               <span class="scope-key">平台版本</span>
-              <span class="scope-val">1.0.0（课程作品）</span>
+              <span class="scope-val">1.0.0</span>
             </li>
             <li>
               <span class="scope-key">检测服务</span>
@@ -271,7 +268,7 @@
             </li>
             <li>
               <span class="scope-key">技术构成</span>
-              <span class="scope-val">Vue 3 + Spring Boot + MyBatis + MySQL + YOLOv8n</span>
+              <span class="scope-val">Vue 3 + Spring Boot + MyBatis + MySQL + YOLOv8n + 智谱 GLM-4.5-Flash</span>
             </li>
           </ul>
         </div>
