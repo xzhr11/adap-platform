@@ -87,6 +87,8 @@ CREATE TABLE warning_record (
     handled       TINYINT      NOT NULL DEFAULT 0,
     handle_remark VARCHAR(200),
     handle_time   DATETIME,
+    ai_suggestion VARCHAR(500),
+    ai_suggestion_time DATETIME,
     create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
 );

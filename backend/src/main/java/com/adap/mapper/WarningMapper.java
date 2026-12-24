@@ -27,6 +27,10 @@ public interface WarningMapper {
                @Param("remark") String remark,
                @Param("handleTime") LocalDateTime handleTime);
 
+    int updateSuggestion(@Param("id") Long id,
+                         @Param("suggestion") String suggestion,
+                         @Param("time") LocalDateTime time);
+
     long countToday(@Param("userId") Long userId);
 
     long countUnhandled(@Param("userId") Long userId);

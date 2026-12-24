@@ -21,6 +21,22 @@ public class AppProperties {
 
     private Detect detect = new Detect();
     private Camera camera = new Camera();
+    private Ai ai = new Ai();
+
+    /**
+     * 豆包（火山方舟 Ark）大模型接入参数。
+     * key 留空时 AiService 自动降级为规则模板，保证没有 key 也能演示。
+     */
+    @Data
+    public static class Ai {
+        /** OpenAI 兼容的对话接口地址 */
+        private String baseUrl = "https://ark.cn-beijing.volces.com/api/v3/chat/completions";
+        /** 方舟 API Key，建议用环境变量 ARK_API_KEY 注入 */
+        private String apiKey = "";
+        /** 模型名或推理接入点 ID（ep-xxxx） */
+        private String model = "doubao-seed-1-6-250615";
+        private int timeoutMs = 30000;
+    }
 
     @Data
     public static class Detect {

@@ -22,7 +22,7 @@ from docx.shared import Cm, Pt, RGBColor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 README = os.path.join(ROOT, "README.md")
-OUT = os.path.join(ROOT, "docs", "代码说明文档.docx")
+OUT = os.path.join(os.path.dirname(ROOT), "代码说明文档.docx")  # 与项目同级目录 8/ 下
 
 BODY_FONT = "宋体"
 HEAD_FONT = "黑体"
@@ -48,6 +48,19 @@ def shade(paragraph, hex_fill="F4F5F7"):
     shd.set(qn("w:fill"), hex_fill)
     p_pr.append(shd)
 
+
+
+def set_table_no_borders(table):
+    """封面信息表：显式清掉四条外框与内部线，只保留两列文字排版。"""
+    tbl_pr = table._tbl.tblPr
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        el = OxmlElement(f"w:{edge}")
+        el.set(qn("w:val"), "none")
+        el.set(qn("w:sz"), "0")
+        el.set(qn("w:space"), "0")
+        borders.append(el)
+    tbl_pr.append(borders)
 
 
 def set_table_borders(table, sz=4):
@@ -136,8 +149,9 @@ def add_cover(doc):
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.autofit = False
     table.columns[0].width = Cm(4.6)
+    # 封面信息不画表格线，只靠对齐成两列文字
     table.columns[1].width = Cm(9.6)
-    set_table_borders(table)
+    set_table_no_borders(table)
     for row, (key, value) in zip(table.rows, info):
         row.cells[0].width = Cm(4.2)
         row.cells[1].width = Cm(9.5)

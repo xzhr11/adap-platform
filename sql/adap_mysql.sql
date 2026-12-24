@@ -140,6 +140,8 @@ CREATE TABLE warning_record (
     handled       TINYINT      NOT NULL DEFAULT 0 COMMENT '处理状态：0 未处理 / 1 已处理',
     handle_remark VARCHAR(200) DEFAULT NULL COMMENT '处置备注',
     handle_time   DATETIME     DEFAULT NULL COMMENT '处置时间',
+    ai_suggestion VARCHAR(500) DEFAULT NULL COMMENT 'AI 处置建议',
+    ai_suggestion_time DATETIME DEFAULT NULL COMMENT '建议生成时间',
     create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '产生时间',
     PRIMARY KEY (id),
     KEY idx_warn_task (task_id),

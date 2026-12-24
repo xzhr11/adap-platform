@@ -34,6 +34,55 @@
     <div class="grid grid-2" style="margin-bottom: 16px">
       <div class="card">
         <div class="card-head">
+          <div class="card-title">问问数据<span class="card-sub">用一句话查平台统计</span></div>
+        </div>
+        <div class="card-body">
+          <div class="ask-row">
+            <input v-model.trim="askText" class="input" maxlength="60"
+                   placeholder="例如：最近 7 天高风险预警有多少条" @keyup.enter="ask" />
+            <button class="btn btn-primary" :disabled="asking" @click="ask">
+              {{ asking ? '查询中…' : '查询' }}
+            </button>
+          </div>
+          <div class="ask-chips">
+            <button v-for="q in askSamples" :key="q" class="chip" @click="askQuick(q)">{{ q }}</button>
+          </div>
+          <div v-if="answer" class="ask-answer">
+            <div class="ask-text">{{ answer.answer }}</div>
+            <div class="ask-basis">
+              <span v-for="b in answer.basis" :key="b.name" class="basis-item">
+                {{ b.name }} <b>{{ b.value }}</b>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            智能提示<span class="card-sub">{{ recommend.engine === 'llm' ? '豆包生成' : '按你的数据自动生成' }}</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div v-if="recommend.items.length" class="rec-list">
+            <div v-for="(it, i) in recommend.items" :key="i" class="rec-item">
+              <span class="rec-dot"></span>
+              <router-link v-if="it.route" :to="{ name: it.route }" class="rec-link">{{ it.text }}</router-link>
+              <span v-else>{{ it.text }}</span>
+            </div>
+          </div>
+          <div v-else class="empty">
+            <div class="empty-title">还没有可以提示的内容</div>
+            <div>完成一次检测后这里会给出跟进建议</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom: 16px">
+      <div class="card">
+        <div class="card-head">
           <div class="card-title">近 7 天预警趋势<span class="card-sub">单位：条</span></div>
         </div>
         <div class="card-body">
@@ -139,9 +188,51 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import Chart from '../components/Chart.vue'
 import LevelTag from '../components/LevelTag.vue'
-import { statApi, warningApi } from '../api'
+import { aiApi, statApi, warningApi } from '../api'
 
 const loading = ref(true)
+const askText = ref('')
+const asking = ref(false)
+const answer = ref(null)
+const recommend = reactive({ title: '', engine: '', items: [] })
+
+const askSamples = [
+  '最近 7 天高风险预警有多少条',
+  '最近 30 天处置率多少',
+  '最近 7 天哪种预警最多',
+  '哪辆车预警最多'
+]
+
+async function ask() {
+  const q = askText.value.trim()
+  if (!q) {
+    return
+  }
+  asking.value = true
+  try {
+    answer.value = await aiApi.ask(q)
+  } catch (e) {
+    answer.value = null
+  } finally {
+    asking.value = false
+  }
+}
+
+function askQuick(q) {
+  askText.value = q
+  ask()
+}
+
+async function loadRecommend() {
+  try {
+    const data = await aiApi.recommend()
+    recommend.title = data.title
+    recommend.engine = data.engine
+    recommend.items = data.items || []
+  } catch (e) {
+    recommend.items = []
+  }
+}
 const loadingWarn = ref(true)
 const warnings = ref([])
 
@@ -234,10 +325,91 @@ async function loadWarnings() {
 onMounted(() => {
   load()
   loadWarnings()
+  loadRecommend()
 })
 </script>
 
 <style scoped>
+.ask-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ask-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.ask-row .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.chip {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.ask-answer {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+}
+.ask-text {
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: var(--text);
+}
+.ask-basis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.rec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rec-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.rec-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.rec-link {
+  color: var(--primary);
+  text-decoration: none;
+}
+.rec-link:hover {
+  text-decoration: underline;
+}
 .head-actions { display: flex; gap: 10px; }
 .kpi-value.danger { color: var(--high); }
 .link-sm { font-size: 12.5px; }

@@ -18,6 +18,8 @@
         <result column="handled" property="handled"/>
         <result column="handle_remark" property="handleRemark"/>
         <result column="handle_time" property="handleTime"/>
+        <result column="ai_suggestion" property="aiSuggestion"/>
+        <result column="ai_suggestion_time" property="aiSuggestionTime"/>
         <result column="create_time" property="createTime"/>
     </resultMap>
 
@@ -25,6 +27,12 @@
         <result column="name" property="name"/>
         <result column="total" property="value"/>
     </resultMap>
+
+    <update id="updateSuggestion">
+        UPDATE warning_record
+        SET ai_suggestion = #{suggestion}, ai_suggestion_time = #{time}
+        WHERE id = #{id}
+    </update>
 
     <insert id="batchInsert">
         INSERT INTO warning_record (task_id, vehicle_id, plate_no, warn_type, level, title, detail,
@@ -147,7 +155,10 @@
     </select>
 
     <select id="listSince" resultMap="warningMap">
-        SELECT id, level, create_time FROM warning_record
+        SELECT id, task_id, vehicle_id, plate_no, warn_type, level, title, detail,
+               object_label, confidence, distance_m, handled, handle_remark, handle_time,
+               ai_suggestion, ai_suggestion_time, create_time
+        FROM warning_record
         <where>
             <if test="startDate != null and startDate != ''">
                 create_time &gt;= #{startDate}

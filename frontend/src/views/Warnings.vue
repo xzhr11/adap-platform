@@ -87,6 +87,18 @@
           <div class="d-row"><span>产生时间</span><span>{{ current.createTime }}</span></div>
           <div v-if="current.handled" class="d-row"><span>处置说明</span><span>{{ current.handleRemark || '-' }}（{{ current.handleTime }}）</span></div>
 
+          <div class="ai-box">
+            <div class="ai-head">
+              <span class="ai-title">AI 处置建议</span>
+              <button class="link-sm" :disabled="aiLoading" @click="genSuggest">
+                {{ aiLoading ? '生成中…' : (aiText ? '重新生成' : '生成建议') }}
+              </button>
+            </div>
+            <div v-if="aiText" class="ai-text">{{ aiText }}</div>
+            <div v-else class="ai-hint">按本条预警的目标、距离与判据，给出可以马上做的处置动作</div>
+            <button v-if="aiText && !current.handled" class="btn btn-sm ai-use" @click="useAi">采用这条建议</button>
+          </div>
+
           <div v-if="!current.handled" class="field" style="margin: 16px 0 0">
             <label class="field-label">处置说明</label>
             <textarea v-model.trim="remark" class="textarea" maxlength="200"
@@ -110,7 +122,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import LevelTag from '../components/LevelTag.vue'
 import Pagination from '../components/Pagination.vue'
-import { warningApi } from '../api'
+import { aiApi, warningApi } from '../api'
 import { toast, toastSuccess } from '../utils/toast'
 
 const route = useRoute()
@@ -140,6 +152,8 @@ const loading = ref(false)
 
 const current = ref(null)
 const remark = ref('')
+const aiText = ref('')
+const aiLoading = ref(false)
 const handling = ref(false)
 
 async function load(page = query.page) {
@@ -167,6 +181,26 @@ function reset() {
 function openDetail(w) {
   current.value = w
   remark.value = ''
+  aiText.value = w.aiSuggestion || ''
+}
+
+async function genSuggest() {
+  aiLoading.value = true
+  try {
+    const data = await aiApi.suggest(current.value.id)
+    aiText.value = data.suggestion || ''
+    if (data.engine === 'rule') {
+      toast('当前未配置大模型，以下为规则建议', 'info')
+    }
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    aiLoading.value = false
+  }
+}
+
+function useAi() {
+  remark.value = aiText.value.replace(/\s*\n\s*/g, '；').slice(0, 200)
 }
 
 function close() {
@@ -200,6 +234,39 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.ai-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--primary-soft);
+}
+.ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ai-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.ai-text {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--text);
+  white-space: pre-line;
+}
+.ai-hint {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.ai-use {
+  margin-top: 10px;
+}
 .title-cell { font-size: 13px; }
 .detail-cell {
   margin-top: 2px;

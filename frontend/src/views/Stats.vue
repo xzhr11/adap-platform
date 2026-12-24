@@ -45,6 +45,17 @@
       </div>
     </div>
 
+    <div class="card" style="margin-bottom: 16px">
+      <div class="card-head">
+        <div class="card-title">预警量走势预测<span class="card-sub">{{ forecast.method || '按最近 21 天序列外推' }}</span></div>
+      </div>
+      <div class="card-body">
+        <div v-if="forecastLoading" class="loading">预测计算中…</div>
+        <Chart v-else-if="forecast.history.length" :option="forecastOption" :height="260" />
+        <div v-else class="empty">暂无预测数据</div>
+      </div>
+    </div>
+
     <div class="grid grid-3">
       <div class="card">
         <div class="card-head"><div class="card-title">目标类别分布</div></div>
@@ -79,7 +90,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import Chart from '../components/Chart.vue'
-import { statApi } from '../api'
+import { aiApi, statApi } from '../api'
 
 const days = ref(7)
 const loading = ref(true)
@@ -96,6 +107,104 @@ const data = reactive({
   handledWarnings: 0,
   handledRate: 0
 })
+
+const forecast = reactive({ history: [], predict: [], method: '' })
+const forecastLoading = ref(false)
+
+const forecastOption = computed(() => {
+  const days = [
+    ...forecast.history.map((i) => i.name),
+    ...forecast.predict.map((i) => i.date)
+  ]
+  const actual = [
+    ...forecast.history.map((i) => i.value),
+    ...forecast.predict.map(() => null)
+  ]
+  const predicted = [
+    ...forecast.history.map(() => null),
+    ...forecast.predict.map((i) => i.value)
+  ]
+  const upper = [
+    ...forecast.history.map(() => null),
+    ...forecast.predict.map((i) => i.upper)
+  ]
+  const lower = [
+    ...forecast.history.map(() => null),
+    ...forecast.predict.map((i) => i.lower)
+  ]
+  return {
+    grid: { left: 40, right: 18, top: 30, bottom: 28 },
+    tooltip: { trigger: 'axis', borderColor: '#e2e5e9', textStyle: { fontSize: 12 } },
+    legend: { right: 10, top: 2, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 11, color: '#5b6672' } },
+    xAxis: {
+      type: 'category',
+      data: days,
+      axisLine: { lineStyle: { color: '#e2e5e9' } },
+      axisTick: { show: false },
+      axisLabel: axisText
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      splitLine: { lineStyle: { color: '#f0f2f4' } },
+      axisLabel: axisText
+    },
+    series: [
+      {
+        name: '实际',
+        type: 'line',
+        smooth: true,
+        data: actual,
+        itemStyle: { color: '#1f6f6b' },
+        lineStyle: { width: 2 },
+        symbolSize: 5
+      },
+      {
+        name: '预测',
+        type: 'line',
+        smooth: true,
+        data: predicted,
+        itemStyle: { color: '#b23b3b' },
+        lineStyle: { width: 2, type: 'dashed' },
+        symbolSize: 5
+      },
+      {
+        name: '预测区间上界',
+        type: 'line',
+        data: upper,
+        lineStyle: { width: 1, type: 'dotted', color: '#d8a4a4' },
+        itemStyle: { color: '#d8a4a4' },
+        symbol: 'none',
+        silent: true,
+        tooltip: { show: false }
+      },
+      {
+        name: '预测区间下界',
+        type: 'line',
+        data: lower,
+        lineStyle: { width: 1, type: 'dotted', color: '#d8a4a4' },
+        itemStyle: { color: '#d8a4a4' },
+        symbol: 'none',
+        silent: true,
+        tooltip: { show: false }
+      }
+    ]
+  }
+})
+
+async function loadForecast() {
+  forecastLoading.value = true
+  try {
+    const res = await aiApi.forecast(7)
+    forecast.history = res.history || []
+    forecast.predict = res.predict || []
+    forecast.method = res.method
+  } catch (e) {
+    forecast.history = []
+  } finally {
+    forecastLoading.value = false
+  }
+}
 
 const typeName = {
   VULNERABLE_USER: '弱势交通参与者',
@@ -215,7 +324,10 @@ function changeDays(d) {
   load()
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadForecast()
+})
 </script>
 
 <style scoped>

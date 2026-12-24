@@ -42,6 +42,12 @@ app:
   detect:
     url: http://127.0.0.1:5001/api/detect
     timeout-ms: 30000
+  # 豆包大模型（火山方舟）。api-key 留空时 AI 能力自动降级为规则模板
+  ai:
+    base-url: ${ARK_BASE_URL:https://ark.cn-beijing.volces.com/api/v3/chat/completions}
+    api-key: ${ARK_API_KEY:}
+    model: ${ARK_MODEL:doubao-seed-1-6-250615}
+    timeout-ms: 30000
   camera:
     height-m: 1.35
     focal-px: 900

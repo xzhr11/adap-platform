@@ -54,3 +54,10 @@ export const userApi = {
   updateStatus: (id, status) => request.put(`/users/${id}/status`, null, { params: { status } }),
   resetPassword: (id, password) => request.put(`/users/${id}/password`, { password })
 }
+
+export const aiApi = {
+  suggest: (warningId) => request.post(`/ai/warnings/${warningId}/suggest`, null, { timeout: 60000 }),
+  ask: (question) => request.post('/ai/ask', { question }, { timeout: 60000 }),
+  recommend: () => request.get('/ai/recommend', { silent: true }),
+  forecast: (days = 7) => request.get('/ai/forecast', { params: { days } })
+}

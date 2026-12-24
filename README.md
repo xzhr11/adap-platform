@@ -15,7 +15,8 @@
 | 申报轨道 | **轨道 B：AI 辅助开发** |
 | 后端技术栈 | Spring Boot 2.7.18 + Spring MVC + MyBatis 2.3.1 + MySQL 8 |
 | 前端技术栈 | Vue 3 + Vue Router 4 + axios + ECharts 5 + Vite 5 |
-| 智能能力 | Python Flask + Ultralytics YOLOv8n（PyTorch，支持 CUDA / Apple MPS） |
+| 感知能力 | Python Flask + Ultralytics YOLOv8n（PyTorch，支持 CUDA / Apple MPS） |
+| 智能能力 | 豆包大模型（火山方舟 Ark，OpenAI 兼容接口）+ 规则引擎兜底 |
 | Git 仓库地址 | 【待填写，Gitee 公开仓库】 |
 
 **开发模式申报说明**：本作品的代码由 AI 辅助生成，本人负责需求定义、算法规则设计、风险阈值的反复调参、页面布局与文案打磨、联调排错与文档撰写。系统在数据库设计、测距与分级规则的合理性、预警去重策略、界面信息密度等方面均经过人工调整，不属于“一句提示词直出”的毛坯系统。若有幸被抽查答辩，本人可以逐段讲解 `DetectionServiceImpl`、`RiskEngine` 与前端 `Detect.vue` 的实现思路与调参依据。
@@ -611,6 +612,35 @@ npm run dev        # http://localhost:5173
 
 这一页只属于普通用户：菜单里只有普通用户能看到「我的」，管理员登录后没有这一项，直接在地址栏输入 `/profile` 也会被路由守卫（`meta.userOnly`）跳回工作台——管理员改密码走「用户管理」里的重置密码，不需要个人中心。
 
+### 6.24 智能能力
+
+智能能力没有单独做一个聊天窗口，而是挂在三条既有业务流程上：处置预警时给动作建议、看数据时用一句话查、看趋势时给出预测。统一入口在 `AiController`，实现放在 `AiServiceImpl`。
+
+![AI 处置建议](docs/screenshots/07-预警处置弹窗.png)
+
+**一、预警处置建议。** 处置弹窗里点「生成建议」，后端把这条预警的类型、等级、判据、触发目标、距离、车牌拼成事实清单交给豆包，模型只输出 3 条可执行动作（减速到多少、保持车道、注意刹车灯），结果写入 `warning_record.ai_suggestion` 字段，下次打开直接显示，处置时可一键填入处置说明。
+
+**二、自然语言问数。** 工作台的「问问数据」支持「最近 7 天高风险预警有多少条」「最近 30 天处置率多少」「哪种预警最多」这类问题。实现上没有让模型写 SQL，而是让模型把问题解析成一个结构化指标（`metric` + `days`），真正的取数走 MyBatis，最后把数字交回模型组织成一句话；回答下方同时列出这次用到的数据依据，便于核对。这样既做到了"智能检索/问答"，又避免了模型编造数字。
+
+![问问数据与智能提示](docs/screenshots/24-AI问数与智能提示.png)
+
+**三、个性化推荐。** 工作台右侧按当前登录人的最近行为给出三条提示：还有多少条预警未处置、最近检测的是哪辆车、近 30 天哪类目标触发预警最多，每条都可点击跳到对应页面。管理员看到的是管理视角，普通用户看到的是本人视角，数据范围与权限体系一致。
+
+**四、趋势预测。** 统计报表页多了「预警量走势预测」：取最近 21 天的每日预警数，用最小二乘拟合线性趋势，外推未来 7 天，并用残差标准差画出 95% 预测区间（虚线为预测值，淡红点线为区间上下界）。
+
+![预警量走势预测](docs/screenshots/25-预警量走势预测.png)
+
+**降级设计。** `application.yml` 里 `app.ai.api-key` 留空时，`ArkClient.available()` 返回 false，四处能力自动改用规则模板：建议按预警类型给固定动作、问数用关键词解析、推荐用数据直出、预测不依赖模型。这样没有 Key 的机器也能完整演示，答辩现场即使断网也不影响流程。
+
+启动方式：
+
+```bash
+export ARK_API_KEY=你的方舟APIKey
+export ARK_MODEL=doubao-seed-1-6-250615   # 也可填推理接入点 ID（ep-xxxx）
+```
+
+配置好后重启后端即可，接口返回里的 `engine` 字段会从 `rule` 变成 `llm`。
+
 ---
 
 ## 附录 A：接口清单
@@ -634,6 +664,10 @@ npm run dev        # http://localhost:5173
 | GET | `/api/stats/report?days=7` | 报表数据 |
 | GET/POST | `/api/users` | 用户列表与新增（管理员） |
 | PUT | `/api/users/{id}/status`、`/api/users/{id}/password` | 启停用、重置密码 |
+| POST | `/api/ai/warnings/{id}/suggest` | 为一条预警生成处置建议并落库 |
+| POST | `/api/ai/ask` | 自然语言问数（先解析指标，再查库统计） |
+| GET | `/api/ai/recommend` | 按当前登录人最近行为给出推荐 |
+| GET | `/api/ai/forecast?days=7` | 预警量走势预测（线性趋势 + 95% 残差区间） |
 | GET | `/api/health` | 后端健康检查 |
 | WS | `/ws/alerts?token=登录令牌` | 实时预警推送（握手鉴权，服务端主动下发） |
 

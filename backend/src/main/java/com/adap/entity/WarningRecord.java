@@ -25,5 +25,8 @@ public class WarningRecord {
     private Integer handled;
     private String handleRemark;
     private LocalDateTime handleTime;
+    /** AI 生成的处置建议（豆包大模型或规则兜底） */
+    private String aiSuggestion;
+    private LocalDateTime aiSuggestionTime;
     private LocalDateTime createTime;
 }
