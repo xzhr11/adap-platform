@@ -1,20 +1,12 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <div class="head-actions">
-        <router-link :to="{ name: 'detect' }" class="btn btn-primary">发起图片检测</router-link>
-      </div>
-    </div>
-
     <section class="ai-hero">
       <div class="ai-hero-head">
-        <span class="ai-tag">大模型 API</span>
         <h2 class="ai-hero-title">AI 智能分析</h2>
         <span class="ai-state" :class="aiOn ? 'on' : 'off'">
           <i class="dot"></i>{{ aiOn ? aiLabel + ' · 已接入' : '规则兜底（未配置模型）' }}
         </span>
       </div>
-      <p class="ai-hero-sub">用一句话问出统计结论、按当前账号的数据给出跟进建议——问数的数字全部由数据库统计得出，模型只负责理解问题和组织语言。</p>
       <div class="grid grid-2">
         <div class="card">
           <div class="card-head">
@@ -352,7 +344,7 @@ onMounted(() => {
   background: linear-gradient(135deg, rgba(31, 111, 107, 0.07), rgba(31, 111, 107, 0.02));
   border: 1px solid rgba(31, 111, 107, 0.2);
   border-radius: 8px;
-  padding: 16px 16px 0;
+  padding: 14px 16px 0;
   margin-bottom: 16px;
 }
 .ai-hero-head {
@@ -360,15 +352,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-}
-.ai-tag {
-  background: var(--primary);
-  color: #fff;
-  font-size: 12px;
-  line-height: 1;
-  padding: 5px 10px;
-  border-radius: 999px;
-  letter-spacing: 0.5px;
+  margin-bottom: 14px;
 }
 .ai-hero-title {
   font-size: 17px;
@@ -396,11 +380,6 @@ onMounted(() => {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-}
-.ai-hero-sub {
-  margin: 8px 0 14px;
-  font-size: 12.5px;
-  color: var(--text-2);
 }
 .ask-row {
   display: flex;
