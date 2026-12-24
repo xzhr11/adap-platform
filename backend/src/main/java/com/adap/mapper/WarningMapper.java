@@ -41,7 +41,7 @@ public interface WarningMapper {
     List<StatItem> typeDistribution(@Param("startDate") String startDate,
                                     @Param("userId") Long userId);
 
-    /** 供 Service 层按日期分组统计（避免依赖数据库日期函数，兼容 MySQL / H2） */
+    /** 供 Service 层按日期分组统计（日期区间由 Java 侧生成，不依赖数据库日期函数） */
     List<WarningRecord> listSince(@Param("startDate") String startDate,
                                   @Param("userId") Long userId);
 }

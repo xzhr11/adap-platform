@@ -55,13 +55,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- 演示用内存库（无 MySQL 环境时快速启动，不影响正式 MySQL 部署） -->
-        <dependency>
-            <groupId>com.h2database</groupId>
-            <artifactId>h2</artifactId>
-            <scope>runtime</scope>
-        </dependency>
-
         <!-- 仅使用 BCrypt 密码加密，不引入完整 Spring Security 过滤链 -->
         <dependency>
             <groupId>org.springframework.security</groupId>

@@ -11,7 +11,7 @@ server:
 spring:
   application:
     name: adap-platform
-  # 正式环境使用 MySQL；无 MySQL 时可用 --spring.profiles.active=demo 走内存库演示
+  # 数据源：MySQL 8（本地实测 9.6.0）
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://127.0.0.1:3306/adap?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true

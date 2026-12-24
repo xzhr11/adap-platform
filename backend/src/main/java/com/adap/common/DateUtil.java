@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 
 /**
- * 查询日期参数归一化：将 2026-12-01 补全为完整时间，保证 MySQL / H2 行为一致
+ * 查询日期参数归一化：将 2026-12-01 补全为完整时间，避免不同写法导致范围边界偏差
  */
 public final class DateUtil {
 

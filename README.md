@@ -19,7 +19,7 @@
 | 智能能力 | 豆包大模型（火山方舟 Ark，OpenAI 兼容接口）+ 规则引擎兜底 |
 | Git 仓库地址 | 【待填写，Gitee 公开仓库】 |
 
-**开发模式申报说明**：本作品的代码由 AI 辅助生成，本人负责需求定义、算法规则设计、风险阈值的反复调参、页面布局与文案打磨、联调排错与文档撰写。系统在数据库设计、测距与分级规则的合理性、预警去重策略、界面信息密度等方面均经过人工调整，不属于“一句提示词直出”的毛坯系统。若有幸被抽查答辩，本人可以逐段讲解 `DetectionServiceImpl`、`RiskEngine` 与前端 `Detect.vue` 的实现思路与调参依据。
+**开发模式申报说明**：本作品的代码由 AI 辅助生成，本人负责需求定义、算法规则设计、风险阈值的反复调参、页面布局与文案打磨、联调排错与文档撰写。系统在数据库设计、测距与分级规则的合理性、预警去重策略、界面信息密度等方面均经过人工调整，不属于“一句提示词直出”的毛坯系统。大模型能力（豆包 Ark）的接口选型、提示词结构、防止模型编造数字的方案也由本人设计并逐项联调。若有幸被抽查答辩，本人可以逐段讲解 `DetectionServiceImpl`、`RiskEngine`、`AiServiceImpl` 与前端 `Detect.vue` 的实现思路与调参依据。
 
 ---
 
@@ -50,7 +50,7 @@
 3. **预警去重与限流**（真实业务里最容易被忽略的一环）。同一帧里常出现七八个同类目标，如果每个目标都生成一条预警，页面会被瞬间刷屏。系统用 `label + level` 作为池的 key，同类同级只保留距离最近的一条；再额外检测“多目标聚集”（中高风险目标 ≥ 3 个）合并成一条场景预警；最终按等级与距离排序，最多保留 6 条。
 4. **业务闭环与可追溯**。每次检测都留存原图、目标明细（置信度、估算距离、风险分、检测框坐标）和耗时；预警可以标记处置并写下处置说明；报表按天汇总任务数、预警数、处置率与类别分布，全部来自数据库真实聚合，没有写死的假图表。
 5. **权限与界面对齐**。JWT 无状态鉴权 + 拦截器统一校验；管理员看全量数据、可管理用户/车辆/全部设备，普通用户的检测任务、预警、设备、统计报表全部只覆盖本人，菜单里也不出现车辆档案与用户管理（直接输网址会被守卫拦回工作台）；越权访问统一返回 403 而不是静默返回空列表，前端补齐了 Loading、空状态、表单校验、失败提示和分页，接口异常时页面不会白屏。
-6. **可复现的工程细节**。提供 MySQL 建表与初始化脚本；另外提供 `demo` profile（H2 内存库，MySQL 兼容模式），没有安装 MySQL 的机器也能一条命令把系统跑起来，方便验收。
+6. **可复现的工程细节**。提供完整的 MySQL 8 建库建表脚本与初始化数据，一条命令导入即可复现整套环境；数据集里保留 3 台车辆、4 台设备、36 次检测任务、83 条预警、268 条目标明细与 72 帧视频时间轴，验收时打开就有真实数据可看。
 7. **实时预警通道**。检测一完成，预警立刻经 WebSocket 推到所有在线页面：顶部弹出风险提示，实时监控页的预警流同步追加新条目。握手阶段用登录令牌鉴权，管理员接收全部预警、普通用户只接收自己任务的预警；客户端 25 秒心跳探测假连接，断线后按 3 秒起步退避重连。这条链路把“检测 → 预警 → 处置”从人工刷新页面变成事件驱动。
 8. **视频抽帧检测与风险时间轴**。行车记录仪真正产出的是视频而不是单帧图片。系统支持直接上传 mp4/mov/avi（≤ 200MB），按设定的间隔（0.5/1/2 秒）在视频上均匀抽帧（上限 12 帧），一次请求批量送检；每帧都走与图片完全相同的测距与分级逻辑，逐帧得分连成一条风险时间轴，自动挑出风险最高的一帧作为任务封面与详情页主画面。这样“整段行程哪里最危险”是算出来的，不是靠人工逐张翻图。
 9. **设备档案管理**。检测数据要能追溯到采集设备，因此单独维护设备台账（编号、名称、类型、绑定车辆、状态、安装日期、备注），支持编号/名称/车牌检索、类型与状态筛选、分页与增删改；设备编号全局唯一，删除仅限管理员。
@@ -74,7 +74,7 @@
 │ Spring Boot 后端（:8080）   │        HTTP 多部分表单
 │ Controller → Service       │            ┌────────────────────────┐
 │   → Mapper(MyBatis)        │  ─────────▶│ Flask 检测服务（:5001）│
-│   → MySQL / H2             │            │ /api/detect（单帧）     │
+│   → MySQL 8（MyBatis）      │            │ /api/detect（单帧）     │
 │   → 逐帧判定/时间轴汇总      │            │ /api/detect-video（抽帧）│
 │ 拦截器 JWT 鉴权、统一返回   │            │ Ultralytics YOLOv8n    │
 │ RiskEngine 测距与分级       │            │ PyTorch（MPS/CUDA/CPU）│
@@ -90,7 +90,6 @@
 | 后端 | Spring Boot | 2.7.18 | Web 容器、自动配置 |
 | 后端 | mybatis-spring-boot-starter | 2.3.1 | 持久层 |
 | 后端 | mysql-connector-j | 随 Boot 管理 | MySQL 驱动 |
-| 后端 | h2 | 随 Boot 管理 | demo profile 演示库 |
 | 后端 | jjwt | 0.11.5 | 签发 / 校验 JWT |
 | 后端 | spring-security-crypto | 随 Boot 管理 | 仅用 BCrypt 做密码哈希 |
 | 后端 | spring-boot-starter-websocket | 随 Boot 管理 | 实时预警推送（原生 WebSocket，未引入 STOMP） |
@@ -122,9 +121,7 @@
 │       │   │   └── impl/                  # 业务实现
 │       │   └── controller/                # REST 接口
 │       └── resources/
-│           ├── application.yml            # 正式配置（MySQL）
-│           ├── application-demo.yml       # 演示配置（H2）
-│           ├── db/h2-schema.sql, h2-data.sql
+│           ├── application.yml            # 配置（MySQL 连接、相机标定、AI、检测服务地址）
 │           └── mapper/*.xml               # MyBatis SQL
 ├── frontend/                             # Vue 3 前端
 │   ├── vite.config.js                    # 开发代理：/api、/uploads → 8080
@@ -135,16 +132,15 @@
 │       ├── utils/realtime.js             # 实时预警通道（重连、心跳、消息分发）
 │       ├── utils/timeline.js             # 视频风险时间轴（ECharts 配置，两页面共用）
 │       ├── styles/global.css             # 设计变量与全局样式
-│       └── views/                        # 11 个业务页面（含实时监控、设备管理）
+│       └── views/                        # 12 个页面（首页、登录、工作台、监控、检测、详情、预警、车辆、统计、用户、我的、布局）
 ├── detect-service/                       # Python 检测服务
 │   ├── app.py                            # /health、/api/detect、/api/detect-video
 │   ├── requirements.txt
 │   └── models/yolov8n.pt                 # 权重（不入库，按文档下载）
 ├── sql/adap_mysql.sql                    # MySQL 建库建表 + 初始化数据
-├── tools/seed_demo_data.py               # 演示数据脚本（走真实接口）
+├── tools/seed_data.py                    # 数据初始化脚本（调真实接口生成）
 └── docs/
-    ├── 代码说明文档.docx                  # 本文档的 Word 版本
-    └── screenshots/                      # 运行截图
+    └── screenshots/                      # 25 张运行截图（Word 版文档与项目同目录）
 ```
 
 ---
@@ -160,7 +156,7 @@
 | `detection_task` | 一次检测任务 | `user_id`、`vehicle_id`、`source_name`、`image_path`、`own_speed`、`status`、`object_count`、`risk_level`、`max_score`、`cost_ms`、`media_type`、`frame_count`、`duration_ms`、`worst_time_ms` |
 | `detection_object` | 目标明细（一任务多条） | `task_id`、`label`、`label_cn`、`confidence`、`bbox_x/y/w/h`、`distance_m`、`risk_level`、`risk_score` |
 | `detection_frame` | 视频逐帧时间轴（一视频任务多条） | `task_id`、`frame_index`、`time_ms`、`object_count`、`risk_level`、`max_score` |
-| `warning_record` | 预警记录 | `task_id`、`vehicle_id`、`plate_no`、`warn_type`、`level`、`title`、`detail`、`object_label`、`distance_m`、`handled`、`handle_remark`、`handle_time` |
+| `warning_record` | 预警记录 | `task_id`、`vehicle_id`、`plate_no`、`warn_type`、`level`、`title`、`detail`、`object_label`、`distance_m`、`handled`、`handle_remark`、`handle_time`、`ai_suggestion`、`ai_suggestion_time` |
 | `device` | 采集设备台账 | `device_no`(唯一)、`name`、`type`、`vehicle_id`、`status`、`install_date`、`remark`、`user_id`(归属人) |
 
 设计上的两点取舍：
@@ -234,7 +230,7 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 </sql>
 ```
 
-报表的“按天统计”没有依赖数据库日期函数（H2 与 MySQL 对 `DATE_FORMAT` 的支持不同），而是在 `StatService` 里用 `DateUtil.daysAgoStart` 生成日期区间，再把结果按 `yyyy-MM-dd` 分组补齐空白天，保证两种数据库下图表一致。
+报表的“按天统计”不依赖数据库日期函数（`DATE_FORMAT` 在不同版本上的行为差异较大），而是在 `StatService` 里用 `DateUtil.daysAgoStart` 生成日期区间，把结果按 `yyyy-MM-dd` 分组补齐空白天，空区间显示 0 而不是断线。
 
 ### 4.6 鉴权
 
@@ -264,14 +260,14 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 | 页面 | 路由 | 说明 |
 | --- | --- | --- |
 | 首页（对外介绍页） | `/home` | 未登录时的落地页：三张实景图轮播、系统简介、场景图跑马灯、四项核心功能卡、四步业务流程与登录入口 |
-| 登录 | `/login` | 居中卡片：系统标识、账号表单、测试账号说明，底部可返回首页 |
-| 工作台 | `/dashboard` | 今日任务/预警/待处理/平均耗时 + 7 天趋势 + 类别分布 + 最近任务 + 待处理预警 |
+| 登录 | `/login` | 左右双栏：左侧实景图与标语，右侧登录卡片（系统标识、账号表单、测试账号、返回首页） |
+| 工作台 | `/dashboard` | 今日任务/预警/待处理/平均耗时 + 问问数据（自然语言问数）+ 智能提示（个性化推荐）+ 7 天趋势 + 类别分布 + 最近任务 + 待处理预警 |
 | 实时监控 | `/monitor` | 实时预警流、等级分布、最近任务；连接状态与全屏；管理员/普通用户看到不同范围 |
 | 检测中心 | `/detect` | 拖拽上传、关联车辆、本车速度、检测结果叠框、目标明细表、检测记录分页 |
 | 检测详情 | `/tasks/:id` | 任务信息、检测画面叠框、关联预警、目标明细 |
 | 预警管理 | `/warnings` | 按等级/状态/类型/关键词/日期筛选，处置弹窗；普通用户只见本人任务产生的预警 |
 | 车辆档案 | `/vehicles` | 仅管理员可见；增删改查、启停用 |
-| 统计报表 | `/stats` | 7/30/90 天切换，任务与预警趋势、类别与等级分布、处置率 |
+| 统计报表 | `/stats` | 7/30/90 天切换，任务与预警趋势、预警量走势预测、类别与等级分布、处置率 |
 | 用户管理 | `/users` | 仅管理员可见，新增、重置密码、启停用 |
 | 我的 | `/profile` | 仅普通用户可见（管理员访问回工作台）：身份条 + 概览 / 账号管理（含改密） / 我的设备 / 数据范围 四个分块按钮 |
 
@@ -351,7 +347,7 @@ if (score > worstScore || (score == worstScore && levelRank(outcome.level) > lev
 - **数据与校验**：`device_no` 建唯一索引，Service 层在新增/修改前先 `countByNo` 预检，命中重复直接抛 `BizException("设备编号已存在")`，前端在弹窗内红字提示，不依赖数据库报错文案。
 - **列表查询**：`DeviceMapper.xml` 的 `page` 左连 `vehicle` 取 `plate_no` 作为展示字段（台账里同时能看到“绑定车辆”的车牌）；关键词在 Java 侧拼成 `%kw%` 后按编号、名称、车牌三列模糊匹配，另可按类型、状态筛选，`size` 上限 100。
 - **归属与权限**：`device.user_id` 记录登记人，列表左连 `sys_user` 取 `real_name` 作为“归属人”。管理员看全部设备、新增时可指定归属人（留空即登记为自己）；普通用户的列表被强制加上 `user_id = 本人`，编辑与删除都做归属校验，动别人的设备直接 403（“只能维护/删除自己名下的设备”）。这条规则替代了早期“删除仅限管理员”的硬限制——更贴近真实运维：设备谁登记谁负责。
-- **数据迁移**：`device` 表新增 `user_id` 后，历史数据按“管理员登记”回填，`sql/adap_mysql.sql` 与 H2 的 `h2-schema.sql / h2-data.sql` 已同步字段与初始归属，重建库也能直接跑。
+- **数据迁移**：`device` 表新增 `user_id` 后，历史数据按“管理员登记”回填，`sql/adap_mysql.sql` 已同步该字段与初始归属，重新导入脚本即可带正确归属。
 - **日期类型**：`install_date` 用 `LocalDate`，请求体 `DeviceForm` 与响应都依赖 `JacksonConfig` 中注册的 `yyyy-MM-dd` 序列化/反序列化。这里踩过一次坑：`JacksonConfig` 原先只注册了 `LocalDateTime`，`GET /api/devices` 直接 500（`Java 8 date/time type java.time.LocalDate not supported`），页面显示“共 0 台”。补注册 `LocalDate` 的 `LocalDateSerializer / LocalDateDeserializer` 后才正常——凡是新增时序字段，都要同步检查这一处配置。
 
 ---
@@ -364,7 +360,7 @@ if (score > worstScore || (score == worstScore && levelRank(outcome.level) > lev
 | --- | --- | --- |
 | JDK | 11.0.32 | Spring Boot 2.7 建议 8/11/17 |
 | Maven | 3.10.3 | 构建后端 |
-| MySQL | 9.6.0（本次实测通过），8.0 及以上均可 | 也可用 demo profile 跳过 |
+| MySQL | 9.6.0（本次实测通过），8.0 及以上均可 | 本项目唯一的数据库，脚本导入即可 |
 | Node.js | 22.23.2 | 前端构建 |
 | npm | 10.9.8 | 随 Node |
 | Python | 3.13（3.9+ 均可） | 检测服务 |
@@ -381,15 +377,6 @@ mysql -uroot -p < sql/adap_mysql.sql
 该脚本已在 MySQL 9.6.0 实例上实际导入验证：执行完成后 `show tables` 可见 `sys_user`、`vehicle`、`detection_task`、`detection_object`、`detection_frame`、`warning_record`、`device` 七张表，并带 3 台车辆、4 台设备的初始数据。**注意脚本开头是 `DROP DATABASE IF EXISTS adap`，重复执行会清空已有数据。**
 
 `application.yml` 中的连接串与账号（`root / 123456`）需按本机实际配置修改，改完即可正常启动；本项目源码包内的配置就是本机实测通过的那一份。
-
-若不安装 MySQL，可直接用演示模式：
-
-```bash
-cd backend
-mvn spring-boot:run -Dspring-boot.run.profiles=demo
-```
-
-`demo` profile 用 H2 内存库 + `db/h2-schema.sql`、`db/h2-data.sql` 自动建表初始化；重启后数据回到初始状态，适合答辩演示。
 
 ### 5.3 第二步：启动后端
 
@@ -451,7 +438,7 @@ npm run dev        # http://localhost:5173
 
 ## 六、功能截图
 
-截图均为系统真实运行画面（Chrome 内核 1440×900 视口，2 倍像素密度），数据来自 MySQL/H2 中真实写入的检测记录。
+截图均为系统真实运行画面（Chrome 内核 1440×900 视口，2 倍像素密度），数据来自 MySQL 中真实写入的检测记录。
 
 ### 6.0 首页（对外介绍页）
 
@@ -475,7 +462,7 @@ npm run dev        # http://localhost:5173
 
 ![工作台](docs/screenshots/02-工作台.png)
 
-四项关键指标（今日任务、今日预警、待处理预警、平均推理耗时）来自实时聚合；中部是近 7 天预警趋势与目标类别分布；底部并排展示最近检测任务与待处理预警，可直接跳到详情或处理。
+四项关键指标（今日任务、今日预警、待处理预警、平均推理耗时）来自实时聚合；紧接一行是两块智能卡——左「问问数据」用一句话问出统计结论，右「智能提示」按当前账号的数据给出可点击的建议；中部是近 7 天预警趋势与目标类别分布；底部并排展示最近检测任务与待处理预警，可直接跳到详情或处理。
 
 ### 6.3 检测中心 · 上传
 
@@ -505,7 +492,7 @@ npm run dev        # http://localhost:5173
 
 ![预警处置](docs/screenshots/07-预警处置弹窗.png)
 
-弹窗展示预警的完整依据（等级、标题、判定依据、目标、距离、关联车辆、产生时间），下方填写处置说明（限 200 字）后标记为已处置，处置人与时间一并留痕。
+弹窗展示预警的完整依据（等级、标题、判定依据、目标、距离、关联车辆、产生时间）；中间的「AI 处置建议」可一键生成三条可执行动作（减速到多少、保持车道、注意刹车灯），点「采用这条建议」直接填入处置说明；下方填写处置说明（限 200 字）后标记为已处置，处置人与时间一并留痕。
 
 ### 6.8 车辆档案（管理员）
 
@@ -517,7 +504,7 @@ npm run dev        # http://localhost:5173
 
 ![统计报表](docs/screenshots/09-统计报表.png)
 
-7/30/90 天切换；任务数与预警数双轴趋势、目标类别分布、风险等级分布（环形图）、预警类型分布，以及处置率。所有数字来自数据库聚合，空区间会显示为 0 而不是编造数据。
+7/30/90 天切换；任务数与预警数双轴趋势、预警量走势预测（实际 + 未来 7 天预测 + 95% 区间）、目标类别分布、风险等级分布（环形图）、预警类型分布，以及处置率。所有数字来自数据库聚合，空区间会显示为 0 而不是编造数据。
 
 ### 6.10 实时监控
 
@@ -571,7 +558,7 @@ npm run dev        # http://localhost:5173
 
 ![普通用户工作台](docs/screenshots/18-普通用户工作台.png)
 
-同一套页面换 `a` 登录：顶部菜单只剩工作台、实时监控、检测中心、预警管理、设备管理、统计报表、我的七项，没有车辆档案与用户管理；四个指标卡、7 天预警趋势、类别分布、最近任务与待处理预警全部只统计本人提交的检测（3 次任务、10 条预警），与管理员侧的 20 余次任务、60 余条预警形成明显区分。
+同一套页面换 `a` 登录：顶部菜单只剩工作台、实时监控、检测中心、预警管理、设备管理、统计报表、我的七项，没有车辆档案与用户管理；四个指标卡、问问数据、智能提示、7 天预警趋势、类别分布、最近任务与待处理预警全部只统计本人提交的检测（3 次任务、10 条预警），管理员侧则是 36 次任务、83 条预警，两边口径明显区分。
 
 ### 6.19 普通用户视角 · 预警管理
 
@@ -693,3 +680,4 @@ export ARK_MODEL=doubao-seed-1-6-250615   # 也可填推理接入点 ID（ep-xxx
 10. 文档与运行截图
 11. 视频抽帧检测（检测服务 `/api/detect-video`、逐帧判定与时间轴）与设备管理模块
 12. 权限与界面对齐（预警/设备/统计按人隔离、普通用户菜单与路由收敛、越权 403 校验）
+13. 智能能力（豆包大模型：AI 处置建议、自然语言问数、个性化推荐、预警量预测，无 Key 时规则兜底）
