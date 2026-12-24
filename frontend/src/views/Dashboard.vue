@@ -6,6 +6,63 @@
       </div>
     </div>
 
+    <section class="ai-hero">
+      <div class="ai-hero-head">
+        <span class="ai-tag">大模型 API</span>
+        <h2 class="ai-hero-title">AI 智能分析</h2>
+        <span class="ai-state" :class="aiOn ? 'on' : 'off'">
+          <i class="dot"></i>{{ aiOn ? aiLabel + ' · 已接入' : '规则兜底（未配置模型）' }}
+        </span>
+      </div>
+      <p class="ai-hero-sub">用一句话问出统计结论、按当前账号的数据给出跟进建议——问数的数字全部由数据库统计得出，模型只负责理解问题和组织语言。</p>
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">自然语言问数<span class="card-sub">{{ aiOn ? '大模型解析问题 · 数据库取数' : '关键词解析 · 规则回答' }}</span></div>
+          </div>
+          <div class="card-body">
+            <div class="ask-row">
+              <input v-model.trim="askText" class="input" maxlength="60"
+                     placeholder="例如：最近 7 天高风险预警有多少条" @keyup.enter="ask" />
+              <button class="btn btn-primary" :disabled="asking" @click="ask">
+                {{ asking ? '查询中…' : '查询' }}
+              </button>
+            </div>
+            <div class="ask-chips">
+              <button v-for="q in askSamples" :key="q" class="chip" @click="askQuick(q)">{{ q }}</button>
+            </div>
+            <div v-if="answer" class="ask-answer">
+              <div class="ask-text">{{ answer.answer }}</div>
+              <div class="ask-basis">
+                <span v-for="b in answer.basis" :key="b.name" class="basis-item">
+                  {{ b.name }} <b>{{ b.value }}</b>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">个性化建议<span class="card-sub">{{ aiOn ? aiLabel + ' 生成' : '按你的数据自动生成' }}</span></div>
+          </div>
+          <div class="card-body">
+            <div v-if="recommend.items.length" class="rec-list">
+              <div v-for="(it, i) in recommend.items" :key="i" class="rec-item">
+                <span class="rec-dot"></span>
+                <router-link v-if="it.route" :to="{ name: it.route }" class="rec-link">{{ it.text }}</router-link>
+                <span v-else>{{ it.text }}</span>
+              </div>
+            </div>
+            <div v-else class="empty">
+              <div class="empty-title">还没有可以提示的内容</div>
+              <div>完成一次检测后这里会给出跟进建议</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="grid grid-4" style="margin-bottom: 16px">
       <div class="card kpi">
         <div class="kpi-label">今日检测任务</div>
@@ -28,55 +85,6 @@
         <div class="kpi-label">平均推理耗时</div>
         <div class="kpi-value">{{ loading ? '—' : data.avgCostMs }}<span class="kpi-unit">ms</span></div>
         <div class="kpi-foot">YOLOv8n 单张图片</div>
-      </div>
-    </div>
-
-    <div class="grid grid-2" style="margin-bottom: 16px">
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">问问数据<span class="card-sub">用一句话查平台统计</span></div>
-        </div>
-        <div class="card-body">
-          <div class="ask-row">
-            <input v-model.trim="askText" class="input" maxlength="60"
-                   placeholder="例如：最近 7 天高风险预警有多少条" @keyup.enter="ask" />
-            <button class="btn btn-primary" :disabled="asking" @click="ask">
-              {{ asking ? '查询中…' : '查询' }}
-            </button>
-          </div>
-          <div class="ask-chips">
-            <button v-for="q in askSamples" :key="q" class="chip" @click="askQuick(q)">{{ q }}</button>
-          </div>
-          <div v-if="answer" class="ask-answer">
-            <div class="ask-text">{{ answer.answer }}</div>
-            <div class="ask-basis">
-              <span v-for="b in answer.basis" :key="b.name" class="basis-item">
-                {{ b.name }} <b>{{ b.value }}</b>
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">
-            智能提示<span class="card-sub">{{ recommend.engine === 'llm' ? '豆包生成' : '按你的数据自动生成' }}</span>
-          </div>
-        </div>
-        <div class="card-body">
-          <div v-if="recommend.items.length" class="rec-list">
-            <div v-for="(it, i) in recommend.items" :key="i" class="rec-item">
-              <span class="rec-dot"></span>
-              <router-link v-if="it.route" :to="{ name: it.route }" class="rec-link">{{ it.text }}</router-link>
-              <span v-else>{{ it.text }}</span>
-            </div>
-          </div>
-          <div v-else class="empty">
-            <div class="empty-title">还没有可以提示的内容</div>
-            <div>完成一次检测后这里会给出跟进建议</div>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -194,7 +202,16 @@ const loading = ref(true)
 const askText = ref('')
 const asking = ref(false)
 const answer = ref(null)
-const recommend = reactive({ title: '', engine: '', items: [] })
+const recommend = reactive({ title: '', engine: '', model: '', items: [] })
+
+// 是否真的接上了大模型：以后端返回的 engine 为准，模型名用于界面展示
+const aiOn = computed(() => recommend.engine === 'llm')
+const aiLabel = computed(() => {
+  const m = recommend.model || (answer.value && answer.value.model) || ''
+  if (/glm/i.test(m)) return '智谱 GLM-4.5-Flash'
+  if (/doubao|seed/i.test(m)) return '豆包大模型'
+  return m || '大模型'
+})
 
 const askSamples = [
   '最近 7 天高风险预警有多少条',
@@ -228,6 +245,7 @@ async function loadRecommend() {
     const data = await aiApi.recommend()
     recommend.title = data.title
     recommend.engine = data.engine
+    recommend.model = data.model || ''
     recommend.items = data.items || []
   } catch (e) {
     recommend.items = []
@@ -330,6 +348,60 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.ai-hero {
+  background: linear-gradient(135deg, rgba(31, 111, 107, 0.07), rgba(31, 111, 107, 0.02));
+  border: 1px solid rgba(31, 111, 107, 0.2);
+  border-radius: 8px;
+  padding: 16px 16px 0;
+  margin-bottom: 16px;
+}
+.ai-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ai-tag {
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+}
+.ai-hero-title {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+.ai-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.ai-state.on {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.ai-state.off {
+  color: var(--medium);
+  background: var(--medium-soft);
+}
+.ai-state .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ai-hero-sub {
+  margin: 8px 0 14px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
 .ask-row {
   display: flex;
   gap: 10px;

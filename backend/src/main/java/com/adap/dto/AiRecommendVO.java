@@ -13,7 +13,10 @@ public class AiRecommendVO {
 
     private String title;
     private List<Item> items = new ArrayList<>();
+    /** llm / rule */
     private String engine;
+    /** 实际使用的模型名，前端展示用；规则兜底时为 null */
+    private String model;
 
     @Data
     public static class Item {

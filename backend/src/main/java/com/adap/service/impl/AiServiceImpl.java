@@ -172,6 +172,7 @@ public class AiServiceImpl implements AiService {
         String fact = computeFact(intent, warnings, scope, days, basis);
         reply.setBasis(basis);
         reply.setEngine(engine);
+        reply.setModel("llm".equals(engine) ? ark.model() : null);
 
         if ("llm".equals(engine)) {
             try {
@@ -339,7 +340,9 @@ public class AiServiceImpl implements AiService {
     public AiRecommendVO recommend(LoginUser user) {
         AiRecommendVO vo = new AiRecommendVO();
         Long scope = user.isAdmin() ? null : user.getId();
-        vo.setEngine(ark.available() ? "llm" : "rule");
+        boolean aiOn = ark.available();
+        vo.setEngine(aiOn ? "llm" : "rule");
+        vo.setModel(aiOn ? ark.model() : null);
 
         List<DetectionTask> recent = taskMapper.recent(3, scope);
         List<WarningRecord> month = warningMapper.listSince(DateUtil.daysAgoStart(30), scope);
