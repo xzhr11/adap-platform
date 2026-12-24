@@ -90,16 +90,19 @@
 | 后端 | Spring Boot | 2.7.18 | Web 容器、自动配置 |
 | 后端 | mybatis-spring-boot-starter | 2.3.1 | 持久层 |
 | 后端 | mysql-connector-j | 随 Boot 管理 | MySQL 驱动 |
-| 后端 | jjwt | 0.11.5 | 签发 / 校验 JWT |
 | 后端 | spring-security-crypto | 随 Boot 管理 | 仅用 BCrypt 做密码哈希 |
+| 后端 | spring-boot-starter-validation | 随 Boot 管理 | 表单字段校验（`@NotBlank` / `@Size`） |
 | 后端 | spring-boot-starter-websocket | 随 Boot 管理 | 实时预警推送（原生 WebSocket，未引入 STOMP） |
+| 后端 | lombok | 随 Boot 管理 | 实体与 DTO 的 getter/setter 等样板代码 |
 | 前端 | vue / vue-router | 3.4 / 4.4 | 页面与路由 |
 | 前端 | axios | 1.7 | 接口请求与拦截器 |
 | 前端 | echarts | 5.5 | 趋势、分布图表 |
 | 前端 | vite | 5.4 | 开发服务器与构建 |
 | 检测 | Flask | 3.x | 模型服务 |
 | 检测 | ultralytics | 8.4 | YOLOv8 推理 |
-| 检测 | torch | 2.x | 推理后端（CUDA / MPS / CPU） |
+| 检测 | torch | 2.16 | 推理后端（CUDA / MPS / CPU） |
+
+JWT 没有引第三方库：`JwtUtil` 直接用 JDK 自带的 `Mac`（HmacSHA256）、`Base64` 与 Jackson 手写 HS256 令牌，少一个依赖，也便于在答辩时讲清签发与校验的每一步。
 
 ### 3.3 目录结构
 
@@ -132,7 +135,7 @@
 │       ├── utils/realtime.js             # 实时预警通道（重连、心跳、消息分发）
 │       ├── utils/timeline.js             # 视频风险时间轴（ECharts 配置，两页面共用）
 │       ├── styles/global.css             # 设计变量与全局样式
-│       └── views/                        # 12 个页面（首页、登录、工作台、监控、检测、详情、预警、车辆、统计、用户、我的、布局）
+│       └── views/                        # 11 个业务页面 + 1 个 Layout（首页、登录、工作台、监控、检测、详情、预警、车辆、统计、用户、我的）
 ├── detect-service/                       # Python 检测服务
 │   ├── app.py                            # /health、/api/detect、/api/detect-video
 │   ├── requirements.txt
@@ -140,7 +143,7 @@
 ├── sql/adap_mysql.sql                    # MySQL 建库建表 + 初始化数据
 ├── tools/seed_data.py                    # 数据初始化脚本（调真实接口生成）
 └── docs/
-    └── screenshots/                      # 25 张运行截图（Word 版文档与项目同目录）
+    └── screenshots/                      # 27 张运行截图（Word 版文档与项目同目录）
 ```
 
 ---
@@ -153,13 +156,13 @@
 | --- | --- | --- |
 | `sys_user` | 系统用户 | `username`、`password`(BCrypt)、`role`（ADMIN/USER）、`status` |
 | `vehicle` | 电动车档案 | `plate_no`、`model`、`driver_name`、`status` |
-| `detection_task` | 一次检测任务 | `user_id`、`vehicle_id`、`source_name`、`image_path`、`own_speed`、`status`、`object_count`、`risk_level`、`max_score`、`cost_ms`、`media_type`、`frame_count`、`duration_ms`、`worst_time_ms` |
+| `detection_task` | 一次检测任务 | `user_id`、`vehicle_id`、`source_name`、`image_path`、`own_speed`、`status`、`object_count`、`risk_level`、`max_score`、`cost_ms`、`error_msg`、`media_type`、`frame_count`、`duration_ms`、`worst_time_ms` |
 | `detection_object` | 目标明细（一任务多条） | `task_id`、`label`、`label_cn`、`confidence`、`bbox_x/y/w/h`、`distance_m`、`risk_level`、`risk_score` |
 | `detection_frame` | 视频逐帧时间轴（一视频任务多条） | `task_id`、`frame_index`、`time_ms`、`object_count`、`risk_level`、`max_score` |
 | `warning_record` | 预警记录 | `task_id`、`vehicle_id`、`plate_no`、`warn_type`、`level`、`title`、`detail`、`object_label`、`distance_m`、`handled`、`handle_remark`、`handle_time`、`ai_suggestion`、`ai_suggestion_time` |
 | `device` | 采集设备台账 | `device_no`(唯一)、`name`、`type`、`vehicle_id`、`status`、`install_date`、`remark`、`user_id`(归属人) |
 
-设计上的两点取舍：
+设计上的三点取舍：
 
 - **不把目标框塞进 JSON 字段**，而是单独建 `detection_object` 表，方便按类别做统计（报表里的“目标类别分布”就是直接 `GROUP BY label`）。
 - **预警与目标分离**。一条预警可能来自单个目标（跟车距离不足），也可能来自整帧场景（多目标聚集），所以 `warning_record` 不设外键强制指向某个目标，只保留 `object_label` 与 `distance_m` 作为依据快照。
@@ -234,7 +237,7 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 
 ### 4.6 鉴权
 
-登录成功后 `JwtUtil` 用 `app.jwt-secret` 签发 12 小时有效期的 Token，载荷只放 `userId / username / role`。`AuthInterceptor` 校验 `Authorization: Bearer xxx`，把 `LoginUser` 放进 `UserContext`（`ThreadLocal`），`afterCompletion` 里清理，避免线程复用串号。
+登录成功后 `JwtUtil` 用 `app.jwt-secret` 做 HMAC-SHA256 签名，签发有效期 12 小时（`app.jwt-expire-hours`）的 Token，载荷只放 `uid / username / role / exp`。`AuthInterceptor` 校验 `Authorization: Bearer xxx`，把 `LoginUser` 放进 `UserContext`（`ThreadLocal`），`afterCompletion` 里清理，避免线程复用串号。
 
 **数据范围按角色收敛**，不是只在前端藏按钮：
 
@@ -254,7 +257,7 @@ MyBatis 采用 XML 映射 + 接口注解参数，`map-underscore-to-camel-case` 
 
 ### 4.7 前端页面与状态管理
 
-版式上做了两条约定。其一是**顶部导航**：品牌、页面标题、检测服务状态与账号在第一行，功能菜单横排在第二行，普通用户与管理员共用同一套导航，只是菜单项按角色增减；不再使用左侧竖排侧栏，横向空间全部留给内容。其二是**页面名称只在顶栏显示一次**（19px 加粗），内容区不再重复标题与说明文字，页面右上角只保留该页的主操作按钮（发起检测、新增设备、新增用户、时间范围切换等）。这样同一屏里不会出现“工作台 / 工作台”这种重复标题，也能把纵向空间留给数据和图表。
+版式上做了两条约定。其一是**顶部导航**：品牌、页面标题、检测服务状态与账号在第一行，功能菜单横排在第二行，普通用户与管理员共用同一套导航，只是菜单项按角色增减；不再使用左侧竖排侧栏，横向空间全部留给内容。其二是**页面名称只在顶栏显示一次**（19px 加粗），内容区不再重复标题与说明文字，页面右上角只保留该页真正独有的主操作（检测中心的上传、设备与用户页的新增、报表的时间范围切换等）；工作台这类纯展示页不再放“发起图片检测”这种与顶部导航重复的按钮，AI 区块直接从页面顶部开始。这样同一屏里不会出现“工作台 / 工作台”这种重复标题，也不会让按钮把内容整体下压。
 
 
 | 页面 | 路由 | 说明 |
@@ -372,7 +375,7 @@ if (score > worstScore || (score == worstScore && levelRank(outcome.level) > lev
 mysql -uroot -p < sql/adap_mysql.sql
 ```
 
-脚本会创建 `adap` 库、7 张表与索引，并写入 2 个账号（密码为占位符 `{init}`，由 `DataInitializer` 首次启动时替换为 `123456` 的 BCrypt 值，避免在 SQL 里硬编码哈希）与 3 台演示车辆。
+脚本会创建 `adap` 库、7 张表与索引，并写入 2 个账号（密码为占位符 `{init}`，由 `DataInitializer` 首次启动时替换为 `123456` 的 BCrypt 值，避免在 SQL 里硬编码哈希）、3 台演示车辆与 4 台设备。
 
 该脚本已在 MySQL 9.6.0 实例上实际导入验证：执行完成后 `show tables` 可见 `sys_user`、`vehicle`、`detection_task`、`detection_object`、`detection_frame`、`warning_record`、`device` 七张表，并带 3 台车辆、4 台设备的初始数据。**注意脚本开头是 `DROP DATABASE IF EXISTS adap`，重复执行会清空已有数据。**
 
@@ -438,7 +441,7 @@ npm run dev        # http://localhost:5173
 
 ## 六、功能截图
 
-截图均为系统真实运行画面（Chrome 内核 1440×900 视口，2 倍像素密度），数据来自 MySQL 中真实写入的检测记录。
+截图均为系统真实运行画面（Chromium 内核浏览器，1440×900 视口，2 倍像素密度），数据来自 MySQL 中真实写入的检测记录。
 
 ### 6.0 首页（对外介绍页）
 
@@ -446,7 +449,7 @@ npm run dev        # http://localhost:5173
 
 未登录访问站点时先落在这一页：顶部导航只放四个中文锚点与右上角“登录”。首屏是三张实景大图自动轮播（清晨城市道路上的电动自行车、车载视角的车流与过街行人、傍晚路口等信号灯），左下方是该场景的一句说明，配圆点与左右箭头，鼠标悬停暂停自动切换。
 
-![首页 · 场景与功能](docs/screenshots/00-首页-功能与介绍.png)
+![首页 · 场景与功能](docs/screenshots/00-首页-场景与功能.png)
 
 继续向下滚动，区块随视口渐次浮现：系统简介与三项指标（8 类目标、三级风险、12 帧抽帧）；两行方向相反的场景图持续横向滚动，鼠标悬停即暂停；再往下是四张核心功能卡与四步业务流程，最后以“登录进入系统”的入口收尾。
 
@@ -462,7 +465,7 @@ npm run dev        # http://localhost:5173
 
 ![工作台](docs/screenshots/02-工作台.png)
 
-页面最上方是「AI 智能分析」区块，标题右侧挂一枚模型状态徽标（如「智谱 GLM-4.5-Flash · 已接入」）标明这里接的是在线大模型，下方并排两块卡：左「自然语言问数」用一句话问出统计结论，右「个性化建议」按当前账号的数据给出可点击的建议。往下才是四项关键指标（今日任务、今日预警、待处理预警、平均推理耗时），数据实时聚合；中部是近 7 天预警趋势与目标类别分布；底部并排展示最近检测任务与待处理预警，可直接跳到详情或处理。模型不可用时徽标变成「规则兜底」，两块卡降级为关键词解析与固定模板，界面上的模型名始终与实际在跑的模型一致。
+页面最上方是「AI 智能分析」区块，标题右侧挂一枚模型状态徽标（如「智谱 GLM-4.5-Flash · 已接入」）标明这里接的是在线大模型，下方并排两块卡：左「自然语言问数」用一句话问出统计结论，右「个性化建议」按当前账号的数据给出可点击的建议。往下才是四项关键指标（今日任务、今日预警、待处理预警、平均推理耗时），数据实时聚合；中部是近 7 天预警趋势与目标类别分布；底部并排展示最近检测任务与待处理预警，可直接跳到详情或处理。模型不可用时徽标变成「规则兜底」，两块卡降级为关键词解析与固定模板，界面上的模型名始终与实际在跑的模型一致。页面右上角不再放“发起图片检测”按钮——检测入口统一在顶部导航的「检测中心」，避免同一页出现两个入口。
 
 ### 6.3 检测中心 · 上传
 
@@ -629,7 +632,7 @@ export ARK_MODEL="glm-4.5-flash"
 
 配置好后重启后端，接口返回里的 `engine` 会从 `rule` 变成 `llm`。换成火山方舟豆包或任何 OpenAI 兼容服务，只改这三个变量即可。
 
-**针对免费档模型做的两处工程处理**（不是调通就完事）：一是 GLM 的 Flash 系列默认先输出几百 token 的思考过程，既慢又吃额度，请求里固定发 `thinking: {type: "disabled"}` 关掉思考，响应从 40 秒级降到 1 秒级；二是免费档有并发限制，遇到 HTTP 429 退避 1.2 秒自动重试一次，仍失败才降级规则模板，接口不会因为一次限流就整块报错。另外正文取不到时会回退读 `reasoning_content`，避免"模型其实答了但被判空"。
+**针对免费档模型做的三处工程处理**（不是调通就完事）：一是 GLM 的 Flash 系列默认先输出几百 token 的思考过程，既慢又吃额度，请求里固定发 `thinking: {type: "disabled"}` 关掉思考，响应从 40 秒级降到 1 秒级；二是免费档有并发限制，遇到 HTTP 429 退避 1.2 秒自动重试一次，仍失败才降级规则模板，接口不会因为一次限流就整块报错。另外正文取不到时会回退读 `reasoning_content`，避免"模型其实答了但被判空"。
 
 ---
 
@@ -640,12 +643,14 @@ export ARK_MODEL="glm-4.5-flash"
 | POST | `/api/auth/login` | 登录，返回 Token 与用户信息 |
 | GET | `/api/auth/me` | 当前登录用户 |
 | PUT | `/api/auth/password` | 修改本人密码（校验原密码，新密码 ≥6 位） |
+| POST | `/api/auth/logout` | 退出登录（清理前端登录态） |
 | POST | `/api/detection/upload` | 上传图片并执行检测（multipart：file、vehicleId、ownSpeed） |
 | POST | `/api/detection/video` | 上传视频抽帧检测（multipart：file、vehicleId、ownSpeed、frames、interval） |
 | GET | `/api/detection/tasks` | 检测任务分页（关键词、状态、风险等级、日期） |
 | GET | `/api/detection/tasks/{id}` | 任务详情（含目标明细与预警） |
 | GET | `/api/detection/health` | 检测服务可用性 |
 | GET | `/api/warnings` | 预警分页（等级、类型、处置状态、关键词、日期） |
+| GET | `/api/warnings/{id}` | 单条预警详情（含判定依据与 AI 建议，越权 403） |
 | POST | `/api/warnings/{id}/handle` | 处置预警 |
 | GET/POST/PUT/DELETE | `/api/vehicles` | 车辆档案增删改查 |
 | GET | `/api/vehicles/all` | 下拉用车辆列表 |
@@ -684,3 +689,4 @@ export ARK_MODEL="glm-4.5-flash"
 11. 视频抽帧检测（检测服务 `/api/detect-video`、逐帧判定与时间轴）与设备管理模块
 12. 权限与界面对齐（预警/设备/统计按人隔离、普通用户菜单与路由收敛、越权 403 校验）
 13. 智能能力（接入智谱 GLM：AI 处置建议、自然语言问数、个性化推荐、预警量预测，无 Key 时规则兜底）
+14. 界面与文档口径复核（AI 分析区块置顶并精简、去掉与导航重复的按钮、依赖清单与 JWT 实现、术语与截图逐一对照代码校正）

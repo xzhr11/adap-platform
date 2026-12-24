@@ -14,7 +14,7 @@ CREATE TABLE sys_user (
     username    VARCHAR(50)  NOT NULL COMMENT '登录账号',
     password    VARCHAR(100) NOT NULL COMMENT 'BCrypt 加密后的密码',
     real_name   VARCHAR(50)  DEFAULT NULL COMMENT '姓名',
-    role        VARCHAR(20)  NOT NULL DEFAULT 'USER' COMMENT '角色：ADMIN 管理员 / USER 操作员',
+    role        VARCHAR(20)  NOT NULL DEFAULT 'USER' COMMENT '角色：ADMIN 管理员 / USER 普通用户',
     status      TINYINT      NOT NULL DEFAULT 1 COMMENT '状态：1 启用 / 0 停用',
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
@@ -169,5 +169,5 @@ VALUES ('豫A·D12345', '电动巡逻车 A2', '张工', 1, '园区东区日常�
 INSERT INTO device (device_no, name, type, vehicle_id, status, install_date, remark, user_id)
 VALUES ('DEV-001', '前视摄像头', 'CAMERA', 1, 1, '2026-03-12', '安装于前挡风玻璃上沿', 1),
        ('DEV-002', '车载终端 T-Box', 'TERMINAL', 1, 1, '2026-03-12', '负责定位与数据回传', 1),
-       ('DEV-003', '前视摄像头', 'CAMERA', 2, 1, '2026-04-02', '观光车正面视角，操作员负责', 2),
+       ('DEV-003', '前视摄像头', 'CAMERA', 2, 1, '2026-04-02', '观光车正面视角', 2),
        ('DEV-004', '毫米波雷达', 'RADAR', 3, 0, '2026-05-18', '随车辆一并维护，暂停使用', 1);
