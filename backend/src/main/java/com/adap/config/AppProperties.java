@@ -31,10 +31,12 @@ public class AppProperties {
     public static class Ai {
         /** OpenAI 兼容的对话接口地址 */
         private String baseUrl = "https://ark.cn-beijing.volces.com/api/v3/chat/completions";
-        /** 方舟 API Key，建议用环境变量 ARK_API_KEY 注入 */
+        /** 大模型 API Key，建议用环境变量 ARK_API_KEY 注入 */
         private String apiKey = "";
         /** 模型名或推理接入点 ID（ep-xxxx） */
-        private String model = "doubao-seed-1-6-250615";
+        private String model = "glm-4.5-flash";
+        /** 是否关闭思考（部分免费模型默认先思考几百 token，关闭后秒回且省额度） */
+        private boolean disableThinking = true;
         private int timeoutMs = 30000;
     }
 

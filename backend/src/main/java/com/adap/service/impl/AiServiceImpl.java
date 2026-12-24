@@ -103,7 +103,11 @@ public class AiServiceImpl implements AiService {
             engine = "rule";
         }
 
-        warningMapper.updateSuggestion(warningId, suggestion, LocalDateTime.now());
+        // 只有模型真正生成的建议才落库；限流降级的规则文案只本次返回，
+        // 避免一次失败把库里已有的模型建议覆盖掉
+        if ("llm".equals(engine)) {
+            warningMapper.updateSuggestion(warningId, suggestion, LocalDateTime.now());
+        }
         vo.setSuggestion(suggestion);
         vo.setEngine(engine);
         vo.setTime(LocalDateTime.now());

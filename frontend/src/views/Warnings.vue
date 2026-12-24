@@ -190,7 +190,7 @@ async function genSuggest() {
     const data = await aiApi.suggest(current.value.id)
     aiText.value = data.suggestion || ''
     if (data.engine === 'rule') {
-      toast('当前未配置大模型，以下为规则建议', 'info')
+      toast('本次为规则建议（大模型限流或未配置），可稍后再点重新生成', 'info')
     }
   } catch (e) {
     // 拦截器已提示
