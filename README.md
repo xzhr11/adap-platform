@@ -10,16 +10,16 @@ Git 仓库：https://github.com/xzhr11/adap-platform
 
 | 项目 | 内容 |
 | --- | --- |
-| 姓名 | 【待填写】 |
-| 学号 | 【待填写】 |
-| 班级 | 【待填写】 |
+| 姓名 | 徐展荣 |
+| 学号 | 241411040037 |
+| 班级 | 24智能本02 |
 | 作品名称 | 电动车辅助驾驶感知与预警平台 |
 | 申报轨道 | **轨道 B：AI 辅助开发** |
 | 后端技术栈 | Spring Boot 2.7.18 + Spring MVC + MyBatis 2.3.1 + MySQL 8 |
 | 前端技术栈 | Vue 3 + Vue Router 4 + axios + ECharts 5 + Vite 5 |
 | 感知能力 | Python Flask + Ultralytics YOLOv8n（PyTorch，支持 CUDA / Apple MPS） |
 | 智能能力 | 智谱 GLM-4.5-Flash（OpenAI 兼容接口，免费档）+ 规则引擎兜底 |
-| Git 仓库地址 | 【待填写，Gitee 公开仓库】 |
+| Git 仓库地址 | https://github.com/xzhr11/adap-platform |
 
 **开发模式申报说明**：本作品的代码由 AI 辅助生成，本人负责需求定义、算法规则设计、风险阈值的反复调参、页面布局与文案打磨、联调排错与文档撰写。系统在数据库设计、测距与分级规则的合理性、预警去重策略、界面信息密度等方面均经过人工调整，不属于“一句提示词直出”的毛坯系统。大模型能力（智谱 GLM）的接口选型、提示词结构、关闭思考与限流重试、防止模型编造数字的方案也由本人设计并逐项联调。若有幸被抽查答辩，本人可以逐段讲解 `DetectionServiceImpl`、`RiskEngine`、`AiServiceImpl` 与前端 `Detect.vue` 的实现思路与调参依据。
 
@@ -638,7 +638,7 @@ export ARK_API_KEY="你的智谱 API Key"     # bigmodel.cn/usercenter/proj-mgmt
 export ARK_MODEL="glm-4.5-flash"
 ```
 
-配置好后重启后端，接口返回里的 `engine` 会从 `rule` 变成 `llm`。换成火山方舟豆包或任何 OpenAI 兼容服务，只改这三个变量即可。
+配置好后重启后端，接口返回里的 `engine` 会从 `rule` 变成 `llm`。换成智谱的其它模型或任何 OpenAI 兼容服务，只改这三个变量即可。
 
 **针对免费档模型做的三处工程处理**（不是调通就完事）：一是 GLM 的 Flash 系列默认先输出几百 token 的思考过程，既慢又吃额度，请求里固定发 `thinking: {type: "disabled"}` 关掉思考，响应从 40 秒级降到 1 秒级；二是免费档有并发限制，遇到 HTTP 429 退避 1.2 秒自动重试一次，仍失败才降级规则模板，接口不会因为一次限流就整块报错。另外正文取不到时会回退读 `reasoning_content`，避免"模型其实答了但被判空"。
 
